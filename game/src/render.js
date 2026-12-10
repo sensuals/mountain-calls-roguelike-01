@@ -321,15 +321,15 @@ function drawEncounter(ctx, state, creature, x, y, width) {
   for (const option of encounterOptions(state, creature)) {
     const rowY = y;
     ctx.fillStyle = '#1b2436';
-    ctx.fillRect(x - 4, rowY - 15, width + 8, 33);
+    ctx.fillRect(x - 4, rowY - 15, width + 8, 30);
     ctx.font = 'bold 15px monospace';
     ctx.fillStyle = '#ffd97a';
     ctx.fillText(`[${option.key}] ${option.label}`, x, rowY);
     ctx.font = '13px monospace';
     ctx.fillStyle = '#d7e3f5';
-    drawWrapped(ctx, option.detail, x + 142, rowY, width - 142, 15);
-    state.uiChoices.push({ id: option.id, x: x - 4, y: rowY - 15, w: width + 8, h: 33 });
-    y += 34;
+    drawWrapped(ctx, option.detail, x + 142, rowY, width - 142, 14);
+    state.uiChoices.push({ id: option.id, x: x - 4, y: rowY - 15, w: width + 8, h: 30 });
+    y += 31;
   }
   return y;
 }
