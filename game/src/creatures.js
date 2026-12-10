@@ -174,6 +174,7 @@ function blinkToward(state, creature) {
 export function killCreature(state, creature, cause) {
   creature.alive = false;
   creature.telegraph = [];
+  state.kills++;
   state.log.push(`${creature.name} is down (${cause}).`);
   if (creature.kind === 'beast') {
     state.beastDriven = true;

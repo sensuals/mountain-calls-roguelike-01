@@ -87,7 +87,7 @@ export function encounterOptions(state, creature) {
 
 export function gearVerbFor(state, creature) {
   if (state.gear.has('rope')) {
-    return { id: 'pull', label: 'ROPE PULL', detail: 'drag it onto the worst ground beside it: 2 dmg, stunned' };
+    return { id: 'pull', label: 'ROPE PULL', detail: 'drag it two tiles onto the worst ground in reach: 2 dmg, stunned, hit cancelled' };
   }
   if (state.gear.has('lantern') && (creature.kind === 'wolf' || creature.kind === 'sprite')) {
     return { id: 'flash', label: 'LANTERN FLASH', detail: 'blind it: its marked hit is cancelled' };
@@ -148,13 +148,21 @@ export function resolveChoice(state, creature, choiceId) {
     player.footing = true;
     state.log.push(state.gear.has('shield') ? 'You brace behind the shield.' : 'You brace and take your footing.');
   } else if (choiceId === 'pull') {
-    const spots = [[1, 0], [-1, 0], [0, 1], [0, -1]]
-      .map(([dx, dy]) => ({ x: creature.x + dx, y: creature.y + dy }))
-      .filter((t) => isPassable(state.pass, t.x, t.y, new Set(['rope', 'crampons'])))
-      .sort((a, b) => terrainRank(tileAt(state.pass, b.x, b.y)) - terrainRank(tileAt(state.pass, a.x, a.y)));
+    // The rope drags it two tiles onto the worst ground in reach — farther
+    // than a shove, and around corners a shove cannot turn.
+    const spots = [];
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const t = { x: creature.x + dx, y: creature.y + dy };
+      if (t.x === player.x && t.y === player.y) continue;
+      if (state.creatures.some((c) => c.alive && !c.fled && c !== creature && c.x === t.x && c.y === t.y)) continue;
+      if (!isPassable(state.pass, t.x, t.y, new Set(['rope', 'crampons']))) continue;
+      spots.push(t);
+    }
+    spots.sort((a, b) => terrainRank(tileAt(state.pass, b.x, b.y)) - terrainRank(tileAt(state.pass, a.x, a.y)));
     if (spots.length) {
       creature.x = spots[0].x;
       creature.y = spots[0].y;
+      creature.telegraph = [];
       if (tileAt(state.pass, creature.x, creature.y) === ',') creature.shovedOntoScree++;
       hurtCreature(state, creature, 2, 'rope pull');
       creature.stunned = Math.max(creature.stunned, 1);

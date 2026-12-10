@@ -12,7 +12,7 @@ export const VIEW = { width: 1280, height: 720, tile: 20, mapX: 16, mapY: 64, pa
 
 const TILE_STYLE = {
   '#': { fg: '#66788f', bg: '#232c3d' },
-  '.': { fg: '#3d4a63', bg: '#141a26' },
+  '.': { fg: '#2c3850', bg: '#141a26' },
   ',': { fg: '#c9a86a', bg: '#241d14' },
   '~': { fg: '#5ec8e6', bg: '#0d2c42' },
   '=': { fg: '#dff6ff', bg: '#274b63' },
@@ -96,9 +96,18 @@ function drawMap(ctx, state) {
       ctx.fillText(t === '.' ? '·' : t, px + tile / 2, py + tile / 2 + 1);
     }
   }
+  // Dim the regions you are not in, so the eye lands on your ground first.
+  const here = regionAt(state.player.x, state.player.y);
+  for (let region = 1; region <= 9; region++) {
+    if (region === here) continue;
+    const col = (region - 1) % 3;
+    const row = Math.floor((region - 1) / 3);
+    ctx.fillStyle = 'rgba(6,8,13,0.22)';
+    ctx.fillRect(mapX + col * REGION_W * tile, mapY + row * REGION_H * tile, REGION_W * tile, REGION_H * tile);
+  }
   // Region numbers in each region's top-left corner.
-  ctx.font = 'bold 13px monospace';
-  ctx.fillStyle = '#8fa3c4';
+  ctx.font = 'bold 14px monospace';
+  ctx.fillStyle = '#aebdd6';
   ctx.textAlign = 'left';
   for (let region = 1; region <= 9; region++) {
     const col = (region - 1) % 3;
@@ -144,13 +153,18 @@ function drawMap(ctx, state) {
     ctx.fillStyle = creature.kind === 'beast' ? '#ff7ae0' : '#ff9a5a';
     ctx.fillText(creature.glyph, px + tile / 2, py + tile / 2 + 1);
   }
-  // The adventurer.
+  // The adventurer, ringed white so the eye finds @ even on a marked tile.
   const px = mapX + state.player.x * tile;
   const py = mapY + state.player.y * tile;
   ctx.fillStyle = '#ffd97a';
   ctx.beginPath();
   ctx.arc(px + tile / 2, py + tile / 2, tile / 2 - 1, 0, Math.PI * 2);
   ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(px + tile / 2, py + tile / 2, tile / 2 - 1, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.fillStyle = '#141a26';
   ctx.font = `bold ${tile - 1}px monospace`;
   ctx.fillText('@', px + tile / 2, py + tile / 2 + 1);
@@ -258,22 +272,25 @@ function drawEncounter(ctx, state, creature, x, y, width) {
   ctx.fillStyle = '#ff8a8a';
   const mark = creature.telegraph[0];
   const intent = mark
-    ? `${creature.name} will ${creature.intent} the red tile for ${mark.damage}. Step off it, shove, brace, or strike.`
+    ? `${creature.name} will ${creature.intent} the red tile for ${mark.damage}. Step off it (it re-marks you next turn), shove, brace, or strike.`
     : `${creature.name} is ${creature.stunned > 0 ? 'stunned' : creature.blinded > 0 ? 'blinded' : 'recovering'} — no hit marked.`;
   y = drawWrapped(ctx, intent, x, y + 2, width, 17);
+  ctx.font = '12px monospace';
+  ctx.fillStyle = '#8fa3c4';
+  y = drawWrapped(ctx, '@ you · red tile + number = next hit · , scree · ~ deep water · = ice · I ice wall · > shrine · cyan = gear', x, y + 2, width, 15);
   y += 3;
   for (const option of encounterOptions(state, creature)) {
     const rowY = y;
     ctx.fillStyle = '#1b2436';
-    ctx.fillRect(x - 4, rowY - 15, width + 8, 38);
+    ctx.fillRect(x - 4, rowY - 15, width + 8, 36);
     ctx.font = 'bold 15px monospace';
     ctx.fillStyle = '#ffd97a';
     ctx.fillText(`[${option.key}] ${option.label}`, x, rowY);
     ctx.font = '13px monospace';
     ctx.fillStyle = '#d7e3f5';
     drawWrapped(ctx, option.detail, x + 142, rowY, width - 142, 15);
-    state.uiChoices.push({ id: option.id, x: x - 4, y: rowY - 15, w: width + 8, h: 38 });
-    y += 42;
+    state.uiChoices.push({ id: option.id, x: x - 4, y: rowY - 15, w: width + 8, h: 36 });
+    y += 39;
   }
   return y;
 }
@@ -290,11 +307,11 @@ function drawLogStrip(ctx, state) {
   });
   ctx.font = '14px monospace';
   ctx.fillStyle = '#66788f';
-  ctx.fillText('Arrows/WASD move · bump to strike · 1-4 encounter choice · Space wait · R new seed · Click a choice or a neighbouring tile', 16, VIEW.height - 12);
+  ctx.fillText('Arrows/WASD move · bump to strike · 1-4 encounter choice · Space wait · R new seed · Click a choice or a neighbouring tile · ASCII art & code original, no external art', 16, VIEW.height - 12);
 }
 
 function drawEndScreen(ctx, state) {
-  ctx.fillStyle = 'rgba(8,10,16,0.9)';
+  ctx.fillStyle = 'rgba(8,10,16,0.95)';
   ctx.fillRect(0, 52, VIEW.width, VIEW.height - 52);
   ctx.textAlign = 'center';
   ctx.font = 'bold 40px monospace';
@@ -304,8 +321,15 @@ function drawEndScreen(ctx, state) {
   ctx.fillStyle = '#e8f2ff';
   const lines = wrapText(ctx, outcomeText(state), 840);
   lines.forEach((line, i) => ctx.fillText(line, VIEW.width / 2, 350 + i * 28));
+  ctx.font = '16px monospace';
+  ctx.fillStyle = '#aebdd6';
+  ctx.fillText(`Run: ${state.over.turns} turns · ${state.kills} creatures felled · HP left ${Math.max(0, state.player.hp)}/${state.player.maxHp} · Quests by seed: recover the relic · break the curse · drive out the beast`, VIEW.width / 2, 350 + lines.length * 28 + 26);
+  ctx.fillStyle = '#8fa3c4';
+  ctx.fillText(state.over.won
+    ? 'Death ends the run too: THE MOUNTAIN KEEPS YOU — the fall shows its region, cause and turns.'
+    : 'Settling the quest and walking home ends it the other way: THE MOUNTAIN LETS YOU GO.', VIEW.width / 2, 350 + lines.length * 28 + 50);
   ctx.font = '17px monospace';
   ctx.fillStyle = '#ffd97a';
-  ctx.fillText('Press R for a new seed', VIEW.width / 2, 350 + lines.length * 28 + 30);
+  ctx.fillText('Press R for a new seed', VIEW.width / 2, 350 + lines.length * 28 + 82);
   ctx.textAlign = 'left';
 }

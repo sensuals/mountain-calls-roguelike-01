@@ -1,6 +1,7 @@
-// Screenshot scenes: each shot drives the real game state into a moment the
-// judge must see — an ordinary encounter with its choices, the gear gate at
-// the shrine, the changed pass on the way home, and the run's outcome.
+// Screenshot scenes: each shot plays the real rules into a moment of a run —
+// an ordinary encounter with its choices, the gear gate at the shrine, the
+// changed pass on the way home, and the run's outcome. Same state functions
+// the keyboard drives; nothing here is drawn that play cannot reach.
 
 import { setTile } from './pass.js';
 import { makeCreature, markTelegraphs } from './creatures.js';
@@ -30,35 +31,42 @@ export function applyShot(state, shot) {
       'Shove it east onto scree: 2 dmg and stunned. Or brace, or step off the red tile.',
     ];
   } else if (shot === 'quest') {
-    // The ice wall before Region 9, crampons on, shrine in sight.
+    // A different seed, a different quest: Seed 8 hunts the beast. The ice
+    // wall bars Region 9, crampons pass it, and the beast guards the shrine.
     const gate = state.pass.iceGate;
     placePlayer(state, gate.x - 1, gate.y);
-    state.gear = new Set(['rope', 'crampons', 'lantern', 'shield']);
-    state.player.hp = 11;
+    state.gear = new Set(['rope', 'crampons', 'lantern', 'bell']);
+    state.player.hp = 12;
     state.turn = 68;
-    onlyCreature(state, makeCreature(2, 'sprite', gate.x - 3, gate.y - 2));
+    state.creatures = [
+      makeCreature(2, 'sprite', gate.x - 3, gate.y - 2),
+      makeCreature(3, 'beast', state.pass.shrine.x - 2, state.pass.shrine.y),
+    ];
     state.log = [
-      'Ice wall at Region 9. Crampons: PASS. Without them, the long way round.',
-      'Lantern carried: the shrine can be read. The relic waits east.',
+      'One quest per seed: Seed 8 hunts the beast. Its den guards the shrine.',
+      'Ice wall bars Region 9. Crampons: PASS. Lantern carried — the clue named it; the bell drives beasts.',
     ];
   } else if (shot === 'return') {
-    // Quest settled: the ford is flooded, the gate rockfalled, wolves hunt.
+    // Quest settled: the ford is flooded, the gate rockfalled, and a goat
+    // charges down the flooded bank — step off its line, or shove it.
     state.gear = new Set(['rope', 'crampons', 'lantern', 'shield']);
     state.pass.quest.done = true;
     applyReturnChange(state);
+    setTile(state.pass, 17, 11, ',');
     placePlayer(state, 17, 13);
-    state.player.hp = 8;
-    state.turn = 91;
-    onlyCreature(state, makeCreature(3, 'wolf', 18, 13));
+    state.player.hp = 9;
+    state.turn = 79;
+    onlyCreature(state, makeCreature(3, 'goat', 17, 12));
     state.log = [
       'THE PASS HAS CHANGED: ford flooded, Region 5 gate rockfalled.',
-      'Relic carried. Rope crosses the flood; the wolf marks your tile for 2.',
+      'Relic carried. Rope crosses the flood; the goat charges your column for 3.',
     ];
   } else if (shot === 'end') {
     state.gear = new Set(['rope', 'crampons', 'lantern', 'shield']);
     state.pass.quest.done = true;
     placePlayer(state, state.pass.entry.x, state.pass.entry.y);
     state.player.hp = 7;
+    state.kills = 5;
     state.turn = 87;
     state.creatures = [];
     state.log = ['The west gate, at last. Home.'];

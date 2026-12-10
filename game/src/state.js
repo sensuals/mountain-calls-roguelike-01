@@ -162,11 +162,20 @@ export function settleQuest(state) {
 export function applyReturnChange(state) {
   const { pass } = state;
   pass.flooded = true;
+  // The ford drowns under a three-tile flood; rope still crosses.
   setTile(pass, pass.river.x, pass.river.fordY, '~');
+  setTile(pass, pass.river.x - 1, pass.river.fordY, '~');
+  setTile(pass, pass.river.x + 1, pass.river.fordY, '~');
+  setTile(pass, pass.river.x, pass.river.fordY - 1, '~');
+  setTile(pass, pass.river.x, pass.river.fordY + 1, '~');
   const door = pass.doors['5-6'];
   if (door) {
+    // Rockfall seals the gate: fallen stone you can see, not just a wall.
     setTile(pass, door.x, door.y, '#');
     setTile(pass, door.x - 1, door.y, '#');
+    setTile(pass, door.x - 1, door.y - 1, ':');
+    setTile(pass, door.x - 1, door.y + 1, ':');
+    setTile(pass, door.x - 2, door.y, ':');
     pass.rockfallBlocked = true;
   }
   let id = 100 + state.creatures.length;
