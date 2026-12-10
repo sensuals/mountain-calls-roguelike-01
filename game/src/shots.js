@@ -28,24 +28,27 @@ function carry(state, gearIds) {
 
 export function applyShot(state, shot) {
   if (shot === 'cover') {
-    // Region 5 ford edge: a wolf marks the player's tile, scree waits east.
-    setTile(state.pass, 19, 13, ',');
-    setTile(state.pass, 19, 12, ',');
+    // Region 5 ford edge, ice underfoot: a wolf's lunge marks your tile.
+    // Here the clean line is flash-then-strike; shove only slides it on
+    // and it comes back — the opposite of the goat on scree in the return.
+    setTile(state.pass, 18, 13, '=');
+    setTile(state.pass, 19, 13, '=');
+    setTile(state.pass, 20, 13, '.');
     placePlayer(state, 17, 13);
-    carry(state, ['rope', 'crampons', 'lantern']);
+    carry(state, ['crampons', 'lantern']);
     state.player.hp = 9;
     state.turn = 42;
     onlyCreature(state, makeCreature(1, 'wolf', 18, 13));
-    state.caption = 'SEED 6 — WOLF LUNGES FOR 2: SHOVE · BRACE · PULL · STEP OFF';
+    state.caption = 'SEED 6 — WOLF LUNGES FOR 2: FLASH · BRACE · STRIKE · SHOVE?';
     state.log = [
-      'Wolf on the ford path. Its lunge marks your tile for 2.',
-      'Shove it east onto scree: 2 dmg and stunned. Or brace, or step off the red tile.',
+      'Wolf on the ice. Its lunge marks your tile for 2.',
+      'Flash blinds it; brace then strike; shove slides it on — it comes back.',
     ];
   } else if (shot === 'quest') {
     // A different seed, a different quest: Seed 8 hunts the beast. The ice
     // wall bars Region 9, crampons pass it, and the beast guards the shrine.
     const gate = state.pass.iceGate;
-    placePlayer(state, gate.x - 1, gate.y);
+    placePlayer(state, gate.x + 1, gate.y);
     carry(state, ['rope', 'crampons', 'lantern', 'bell']);
     state.player.hp = 12;
     state.turn = 68;

@@ -17,7 +17,7 @@ const TILE_STYLE = {
   '~': { fg: '#5ec8e6', bg: '#0d2c42' },
   '=': { fg: '#dff6ff', bg: '#274b63' },
   'T': { fg: '#57c785', bg: '#12241a' },
-  ':': { fg: '#e08a5a', bg: '#2c1c12' },
+  ':': { fg: '#ffb37a', bg: '#4a2a12' },
   '*': { fg: '#e8f2ff', bg: '#1d2738' },
   '+': { fg: '#ffd97a', bg: '#2a2410' },
   'I': { fg: '#bfe9ff', bg: '#33566e' },
@@ -157,8 +157,8 @@ function drawMap(ctx, state) {
   const px = mapX + state.player.x * tile;
   const py = mapY + state.player.y * tile;
   if (state.gear.has('lantern')) {
-    const grad = ctx.createRadialGradient(px + tile / 2, py + tile / 2, tile, px + tile / 2, py + tile / 2, tile * 3.2);
-    grad.addColorStop(0, 'rgba(255,205,90,0.20)');
+    const grad = ctx.createRadialGradient(px + tile / 2, py + tile / 2, tile, px + tile / 2, py + tile / 2, tile * 3.6);
+    grad.addColorStop(0, 'rgba(255,205,90,0.30)');
     grad.addColorStop(1, 'rgba(255,205,90,0)');
     ctx.fillStyle = grad;
     ctx.fillRect(px - tile * 3, py - tile * 3, tile * 7, tile * 7);
@@ -299,7 +299,7 @@ function drawEncounter(ctx, state, creature, x, y, width) {
   ctx.fillStyle = '#ff8a8a';
   const mark = creature.telegraph[0];
   const intent = mark
-    ? `${creature.name} will ${creature.intent} the red tile for ${mark.damage}. Stun cancels it. Step off: pursues 2, then cannot mark.`
+    ? `${creature.name} will ${creature.intent} the red tile for ${mark.damage}. Stun cancels it. Step off: pursues two tiles, then cannot mark.`
     : `${creature.name} is ${creature.stunned > 0 ? 'stunned — its marked hit was cancelled' : creature.blinded > 0 ? 'blinded' : 'recovering'} — no hit marked.`;
   y = drawWrapped(ctx, intent, x, y + 2, width, 16);
   ctx.font = '12px monospace';
@@ -341,7 +341,7 @@ function drawLogStrip(ctx, state) {
   });
   ctx.font = '14px monospace';
   ctx.fillStyle = '#66788f';
-  ctx.fillText('Arrows/WASD move · bump to strike · 1-4 encounter choice · Space wait · R new seed · Click a choice or a neighbouring tile · ASCII art & code original, no external art', 16, VIEW.height - 12);
+  ctx.fillText('Arrows/WASD move · bump strike · 1-4 choice · Space wait · R new seed · Click choice/tile · ASCII art & code original', 16, VIEW.height - 12);
 }
 
 function drawEndScreen(ctx, state) {

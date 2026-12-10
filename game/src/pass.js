@@ -183,13 +183,14 @@ export function generatePass(seed) {
   setTile(pass, pass.shrine.x - 1, pass.shrine.y, '.');
   setTile(pass, pass.shrine.x, pass.shrine.y - 1, '.');
 
-  // Gear always lies before the danger it opens.
+  // Gear always lies before the danger it opens, but the seed chooses which
+  // region holds it — so the true clue names a different place per seed.
   const gearAt = {
-    rope: placeGear(pass, rng, 'rope', 4),
-    crampons: placeGear(pass, rng, 'crampons', 2),
-    lantern: placeGear(pass, rng, 'lantern', 7),
-    shield: placeGear(pass, rng, 'shield', 3),
-    bell: placeGear(pass, rng, 'bell', 1),
+    rope: placeGear(pass, rng, 'rope', rng.pick([4, 1])),
+    crampons: placeGear(pass, rng, 'crampons', rng.pick([2, 3])),
+    lantern: placeGear(pass, rng, 'lantern', rng.pick([7, 7, 8])),
+    shield: placeGear(pass, rng, 'shield', rng.pick([3, 6])),
+    bell: placeGear(pass, rng, 'bell', rng.pick([1, 4])),
     herbs: placeGear(pass, rng, 'herbs', 5),
   };
   placeGear(pass, rng, 'herbs', 8);

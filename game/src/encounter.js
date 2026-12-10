@@ -29,6 +29,7 @@ function shoveTarget(state, creature, distance) {
   let x = creature.x;
   let y = creature.y;
   let hitWall = false;
+  let slid = false;
   for (let step = 0; step < distance; step++) {
     const nx = x + dx;
     const ny = y + dy;
@@ -45,10 +46,11 @@ function shoveTarget(state, creature, distance) {
       if (isPassable(state.pass, sx, sy, new Set(['rope', 'crampons']))) {
         x = sx;
         y = sy;
+        slid = true;
       }
     }
   }
-  return { x, y, hitWall, tile: tileAt(state.pass, x, y) };
+  return { x, y, hitWall, slid, tile: tileAt(state.pass, x, y) };
 }
 
 export function encounterOptions(state, creature) {
@@ -57,13 +59,17 @@ export function encounterOptions(state, creature) {
   const shove = shoveTarget(state, creature, footing ? 2 : 1);
   const shoveText = shove.hitWall
     ? 'into rock: 2 dmg, stunned; you take its tile'
-    : `onto ${TERRAIN_NAMES[shove.tile] || 'ground'}${shove.tile === ',' ? ': 2 dmg, stunned; you take its tile' : shove.tile === '=' ? ': slides on, 1 dmg — only shove slides it' : shove.tile === '~' ? ': trapped a turn; you take its tile' : shove.tile === 'T' ? ': tangled, loses turn; you take its tile' : ': 1 dmg; its hit still lands'}`;
+    : shove.slid
+      ? 'slides across ice: 1 dmg — only shove slides it'
+      : `onto ${TERRAIN_NAMES[shove.tile] || 'ground'}${shove.tile === ',' ? ': 2 dmg, stunned; you take its tile' : shove.tile === '~' ? ': trapped a turn; you take its tile' : shove.tile === 'T' ? ': tangled, loses turn; you take its tile' : ': 1 dmg; its hit still lands'}`;
   const options = [
     {
       key: '1',
       id: 'strike',
       label: 'STRIKE',
-      detail: `deal ${strikeDamage}; marked tile still hits for ${creature.damage} if you stay`,
+      detail: strikeDamage >= creature.hp
+        ? `deal ${strikeDamage} — kills it before its marked hit lands`
+        : `deal ${strikeDamage}; marked tile still hits for ${creature.damage} if you stay`,
     },
     {
       key: '2',
@@ -77,7 +83,7 @@ export function encounterOptions(state, creature) {
       label: 'BRACE',
       detail: state.gear.has('shield')
         ? `shield blunts it: take ${Math.max(0, creature.damage - 2)} of ${creature.damage}, gain Footing (lost if you move)`
-        : `take ${Math.floor(creature.damage / 2)} of ${creature.damage}, gain Footing (+1 strike, shove 2; lost if you move)`,
+        : `take ${Math.floor(creature.damage / 2)} of ${creature.damage}, gain Footing (+1 strike dmg, shove two tiles; lost if you move)`,
     },
   ];
   const gearVerb = gearVerbFor(state, creature);
@@ -88,10 +94,10 @@ export function encounterOptions(state, creature) {
 export function gearVerbFor(state, creature) {
   // The rope frays: one pull per foe, then the next gear verb takes the slot.
   if (state.gear.has('rope') && state.ropeSpentFor !== creature.id) {
-    return { id: 'pull', label: 'ROPE PULL', detail: 'drag 2 tiles to worst ground: 2 dmg, stunned (frays)' };
+    return { id: 'pull', label: 'ROPE PULL', detail: 'drag two tiles to worst ground: 2 dmg, stunned — rope frays, once per foe' };
   }
   if (state.gear.has('lantern') && (creature.kind === 'wolf' || creature.kind === 'sprite')) {
-    return { id: 'flash', label: 'LANTERN FLASH', detail: 'blind it: its marked hit is cancelled' };
+    return { id: 'flash', label: 'FLASH', detail: 'lantern blinds it: its marked hit is cancelled' };
   }
   if (state.gear.has('bell')) {
     return { id: 'bell', label: 'RING BELL', detail: 'it flees 3 tiles; the encounter ends' };
@@ -145,7 +151,7 @@ export function resolveChoice(state, creature, choiceId) {
       creature.shovedOntoScree++;
       hurtCreature(state, creature, 2, 'shoved onto scree');
       creature.stunned = Math.max(creature.stunned, 1);
-    } else if (target.tile === '=') {
+    } else if (target.slid || target.tile === '=') {
       hurtCreature(state, creature, 1, 'shoved across ice');
     } else if (target.tile === '~') {
       creature.stunned = Math.max(creature.stunned, 1);
