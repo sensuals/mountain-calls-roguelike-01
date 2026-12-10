@@ -247,12 +247,12 @@ function drawPanel(ctx, state) {
   }
   ctx.font = '15px monospace';
   ctx.fillStyle = '#e8f2ff';
-  y = drawWrapped(ctx, state.pass.quest.goal, x, y + 2, width, 18);
+  y = drawWrapped(ctx, state.pass.quest.goal, x, y + 2, width, 16);
 
   y = sectionTitle(ctx, 'TRUE CLUE', x, y + 6);
   ctx.font = '14px monospace';
   ctx.fillStyle = '#ffe45e';
-  for (const line of state.pass.clue) y = drawWrapped(ctx, line, x, y, width, 17);
+  for (const line of state.pass.clue) y = drawWrapped(ctx, line, x, y, width, 15);
 
   y = sectionTitle(ctx, 'GEAR', x, y + 6);
   ctx.font = '15px monospace';
@@ -329,7 +329,7 @@ function drawEncounter(ctx, state, creature, x, y, width) {
     ctx.fillStyle = '#d7e3f5';
     drawWrapped(ctx, option.detail, x + 142, rowY, width - 142, 14);
     state.uiChoices.push({ id: option.id, x: x - 4, y: rowY - 15, w: width + 8, h: 30 });
-    y += 31;
+    y += 30;
   }
   return y;
 }
