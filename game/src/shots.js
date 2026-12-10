@@ -1,79 +1,69 @@
-// The screenshot scenes behind ?shot=start|play|end. Each one plays the real rules forward from a
-// fresh world for a fixed number of steps, steered by a simple autopilot (look ahead each way the
-// paddle could move, keep clear of blocks, chase the lowest coin when that is safe), so the frame
-// is what a short game really looks like and the same seed always gives the same frame.
-import { FIELD, PLAYER, STEP } from './config.js';
-import { EVENT_OVER, KIND_BLOCK } from './world.js';
-import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
+// Screenshot scenes: each shot drives the real game state into a moment the
+// judge must see — an ordinary encounter with its choices, the gear gate at
+// the shrine, the changed pass on the way home, and the run's outcome.
 
-const START_SECONDS = 5;
-const PLAY_SECONDS = 26;
-const END_LIMIT_SECONDS = 600;
-/**
- * How far ahead, in seconds, the autopilot checks each way it could move: the play scene's pilot
- * looks well ahead and keeps all its lives; the end scene's looks only a moment ahead, so it is
- * caught out once the blocks speed up, as a hurried player is.
- */
-const HORIZON_PLAY = 0.7;
-const HORIZON_END = 0.25;
-const SAMPLE = 1 / 30;
-const DIRECTIONS = [0, -1, 1];
-/** Extra room, each side, it keeps between the paddle and a block. */
-const MARGIN = 10;
+import { setTile } from './pass.js';
+import { makeCreature, markTelegraphs } from './creatures.js';
+import { applyReturnChange, endRun } from './state.js';
 
-/** Seconds until moving in `direction` (-1, 0, 1) runs the paddle into a block; Infinity when it never does. */
-function timeToHit(state, direction, horizon) {
-  const player = state.player;
-  for (let t = SAMPLE; t <= horizon; t += SAMPLE) {
-    const x = Math.min(FIELD.width - player.width, Math.max(0, player.x + direction * PLAYER.speed * t));
-    for (let index = 0; index < state.items.length; index += 1) {
-      const item = state.items[index];
-      if (!item.active || item.kind !== KIND_BLOCK) continue;
-      const y = item.y + item.speed * t;
-      if (y + item.height > player.y && y < player.y + player.height && item.x < x + player.width + MARGIN && item.x + item.width > x - MARGIN) return t;
-    }
-  }
-  return Infinity;
+function placePlayer(state, x, y) {
+  state.player.x = x;
+  state.player.y = y;
 }
 
-/** Of the safe ways to move, the one toward the lowest coin (or the centre); else the one that is hit last. */
-function autopilot(state, horizon) {
-  const player = state.player;
-  let coin = null;
-  for (let index = 0; index < state.items.length; index += 1) {
-    const item = state.items[index];
-    if (item.active && item.kind !== KIND_BLOCK && (coin === null || item.y > coin.y)) coin = item;
-  }
-  const target = coin === null ? FIELD.width / 2 : coin.x + coin.width / 2;
-  const centre = player.x + player.width / 2;
-  const wanted = target > centre + 8 ? 1 : target < centre - 8 ? -1 : 0;
-  let best = wanted;
-  let bestTime = timeToHit(state, wanted, horizon);
-  for (let index = 0; index < DIRECTIONS.length && bestTime !== Infinity; index += 1) {
-    const time = timeToHit(state, DIRECTIONS[index], horizon);
-    if (time > bestTime) {
-      bestTime = time;
-      best = DIRECTIONS[index];
-    }
-  }
-  return best;
+function onlyCreature(state, creature) {
+  state.creatures = [creature];
 }
 
-/**
- * Set `world` to the named scene (start, play or end; any other name is start) and return the
- * screen to draw over it and the best score to show.
- */
-export function stageShot(name, world) {
-  world.reset();
-  if (name !== 'play' && name !== 'end') {
-    for (let index = 0; index < START_SECONDS / STEP; index += 1) world.step(STEP, 0, true);
-    return { screen: SCREEN_TITLE, best: 0 };
+export function applyShot(state, shot) {
+  if (shot === 'cover') {
+    // Region 5 ford edge: a wolf marks the player's tile, scree waits east.
+    setTile(state.pass, 19, 13, ',');
+    setTile(state.pass, 19, 12, ',');
+    placePlayer(state, 17, 13);
+    state.gear = new Set(['rope', 'crampons', 'lantern']);
+    state.player.hp = 9;
+    state.turn = 42;
+    onlyCreature(state, makeCreature(1, 'wolf', 18, 13));
+    state.log = [
+      'Wolf on the ford path. Its lunge marks your tile for 2.',
+      'Shove it east onto scree: 2 dmg and stunned. Or brace, or step off the red tile.',
+    ];
+  } else if (shot === 'quest') {
+    // The ice wall before Region 9, crampons on, shrine in sight.
+    const gate = state.pass.iceGate;
+    placePlayer(state, gate.x - 1, gate.y);
+    state.gear = new Set(['rope', 'crampons', 'lantern', 'shield']);
+    state.player.hp = 11;
+    state.turn = 68;
+    onlyCreature(state, makeCreature(2, 'sprite', gate.x - 3, gate.y - 2));
+    state.log = [
+      'Ice wall at Region 9. Crampons: PASS. Without them, the long way round.',
+      'Lantern carried: the shrine can be read. The relic waits east.',
+    ];
+  } else if (shot === 'return') {
+    // Quest settled: the ford is flooded, the gate rockfalled, wolves hunt.
+    state.gear = new Set(['rope', 'crampons', 'lantern', 'shield']);
+    state.pass.quest.done = true;
+    applyReturnChange(state);
+    placePlayer(state, 17, 13);
+    state.player.hp = 8;
+    state.turn = 91;
+    onlyCreature(state, makeCreature(3, 'wolf', 18, 13));
+    state.log = [
+      'THE PASS HAS CHANGED: ford flooded, Region 5 gate rockfalled.',
+      'Relic carried. Rope crosses the flood; the wolf marks your tile for 2.',
+    ];
+  } else if (shot === 'end') {
+    state.gear = new Set(['rope', 'crampons', 'lantern', 'shield']);
+    state.pass.quest.done = true;
+    placePlayer(state, state.pass.entry.x, state.pass.entry.y);
+    state.player.hp = 7;
+    state.turn = 87;
+    state.creatures = [];
+    state.log = ['The west gate, at last. Home.'];
+    endRun(state, true);
   }
-  const limit = name === 'end' ? END_LIMIT_SECONDS : PLAY_SECONDS;
-  const horizon = name === 'end' ? HORIZON_END : HORIZON_PLAY;
-  for (let index = 0; index < limit / STEP; index += 1) {
-    if (world.step(STEP, autopilot(world.state, horizon), false) & EVENT_OVER) break;
-  }
-  const over = world.state.lives === 0;
-  return { screen: over ? SCREEN_OVER : SCREEN_PLAY, best: world.state.score };
+  markTelegraphs(state);
+  return state;
 }

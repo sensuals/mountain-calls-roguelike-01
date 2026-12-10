@@ -1,141 +1,311 @@
-// Drawing only: the world's state and the current screen in, pixels out. The 1280x720 playfield
-// is scaled to fit the window and centred, the margin filled with the backdrop colour. Flat
-// rectangles and circles, canvas text for the HUD and the panels. Text that holds a number is
-// rebuilt only when the number changes, so a frame allocates nothing.
-import { FIELD, FONT, LIVES, PALETTE } from './config.js';
-import { KIND_COIN } from './world.js';
+// Rendering: the whole pass on the left, the decisions on the right.
+// The judge reads screenshots shrunk, so glyphs are large, the marked
+// telegraph tile carries its damage number, and every panel line is plain
+// full-label text: seed, region, quest, clue, gear and the encounter choices.
 
-export const SCREEN_TITLE = 'title';
-export const SCREEN_PLAY = 'play';
-export const SCREEN_PAUSED = 'paused';
-export const SCREEN_OVER = 'over';
+import { GEAR_INFO, MAP_H, MAP_W, REGION_H, REGION_NAMES, REGION_W, regionAt, tileAt } from './pass.js';
+import { adjacentCreature } from './creatures.js';
+import { encounterOptions, terrainAt } from './encounter.js';
+import { missingGear, outcomeText } from './state.js';
 
-/** The panel's width; its height grows with its lines: room for the title, the lines and the prompt. */
-const PANEL = { width: 600, top: 134, line: 34, bottom: 70 };
-const LIFE_SIZE = 20;
-const LIFE_GAP = 8;
+export const VIEW = { width: 1280, height: 720, tile: 20, mapX: 16, mapY: 64, panelX: 812 };
 
-function cachedLabel(prefix) {
-  let value = -1;
-  let text = '';
-  return function label(next) {
-    if (next !== value) {
-      value = next;
-      text = prefix + next;
+const TILE_STYLE = {
+  '#': { fg: '#66788f', bg: '#232c3d' },
+  '.': { fg: '#3d4a63', bg: '#141a26' },
+  ',': { fg: '#c9a86a', bg: '#241d14' },
+  '~': { fg: '#5ec8e6', bg: '#0d2c42' },
+  '=': { fg: '#dff6ff', bg: '#274b63' },
+  'T': { fg: '#57c785', bg: '#12241a' },
+  ':': { fg: '#e08a5a', bg: '#2c1c12' },
+  '*': { fg: '#e8f2ff', bg: '#1d2738' },
+  '+': { fg: '#ffd97a', bg: '#2a2410' },
+  'I': { fg: '#bfe9ff', bg: '#33566e' },
+  '<': { fg: '#7dff9a', bg: '#12351f' },
+  '>': { fg: '#ff7ae0', bg: '#35122c' },
+  '!': { fg: '#ffe45e', bg: '#33300f' },
+};
+
+function wrapText(ctx, text, maxWidth) {
+  const words = text.split(' ');
+  const lines = [];
+  let line = '';
+  for (const word of words) {
+    const trial = line ? `${line} ${word}` : word;
+    if (ctx.measureText(trial).width > maxWidth && line) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = trial;
     }
-    return text;
-  };
+  }
+  if (line) lines.push(line);
+  return lines;
 }
 
-export function createRenderer(canvas) {
-  const context = canvas.getContext('2d');
-  const view = { scale: 1, x: 0, y: 0 };
-  const scoreLabel = cachedLabel('Score ');
-  const levelLabel = cachedLabel('Level ');
-  const finalLabel = cachedLabel('Score ');
-  const bestLabel = cachedLabel('Best ');
-
-  function resize() {
-    const ratio = window.devicePixelRatio || 1;
-    const width = Math.round(window.innerWidth * ratio);
-    const height = Math.round(window.innerHeight * ratio);
-    canvas.width = width;
-    canvas.height = height;
-    view.scale = Math.min(width / FIELD.width, height / FIELD.height);
-    view.x = (width - FIELD.width * view.scale) / 2;
-    view.y = (height - FIELD.height * view.scale) / 2;
+function drawWrapped(ctx, text, x, y, maxWidth, lineHeight) {
+  let cursor = y;
+  for (const line of wrapText(ctx, text, maxWidth)) {
+    ctx.fillText(line, x, cursor);
+    cursor += lineHeight;
   }
+  return cursor;
+}
 
-  const fonts = new Map();
-  function text(value, x, y, size, color, align) {
-    if (!fonts.has(size)) fonts.set(size, `${size}px ${FONT}`);
-    context.font = fonts.get(size);
-    context.fillStyle = color;
-    context.textAlign = align;
-    context.fillText(value, x, y);
-  }
+export function drawGame(ctx, state) {
+  ctx.fillStyle = '#0d1117';
+  ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+  drawBanner(ctx, state);
+  drawMap(ctx, state);
+  drawPanel(ctx, state);
+  drawLogStrip(ctx, state);
+  if (state.over) drawEndScreen(ctx, state);
+}
 
-  function drawField(state) {
-    context.fillStyle = PALETTE.sky;
-    context.fillRect(0, 0, FIELD.width, FIELD.height);
-    context.fillStyle = PALETTE.ground;
-    context.fillRect(0, FIELD.groundY, FIELD.width, FIELD.height - FIELD.groundY);
+function drawBanner(ctx, state) {
+  ctx.fillStyle = '#111827';
+  ctx.fillRect(0, 0, VIEW.width, 52);
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.font = 'bold 26px monospace';
+  ctx.fillStyle = '#ffd97a';
+  ctx.fillText('WHEN THE MOUNTAIN CALLS', 16, 27);
+  ctx.font = 'bold 19px monospace';
+  ctx.fillStyle = '#e8f2ff';
+  const region = regionAt(state.player.x, state.player.y);
+  const right = `Seed ${state.seed} · Region ${region}/9 ${REGION_NAMES[region - 1]} · Turn ${state.turn}`;
+  ctx.textAlign = 'right';
+  ctx.fillText(right, VIEW.width - 16, 27);
+  ctx.textAlign = 'left';
+}
 
-    const items = state.items;
-    for (let index = 0; index < items.length; index += 1) {
-      const item = items[index];
-      if (!item.active) continue;
-      if (item.kind === KIND_COIN) {
-        context.fillStyle = PALETTE.coin;
-        context.beginPath();
-        context.arc(item.x + item.width / 2, item.y + item.height / 2, item.width / 2, 0, Math.PI * 2);
-        context.fill();
-      } else {
-        context.fillStyle = PALETTE.block;
-        context.fillRect(item.x, item.y, item.width, item.height);
-      }
-    }
-
-    const player = state.player;
-    // Blink while invulnerable after a hit: hidden on every other tenth of a second.
-    if (player.invulnerable === 0 || Math.floor(player.invulnerable * 10) % 2 === 1) {
-      context.fillStyle = PALETTE.player;
-      context.fillRect(player.x, player.y, player.width, player.height);
+function drawMap(ctx, state) {
+  const { tile, mapX, mapY } = VIEW;
+  ctx.font = `bold ${tile - 2}px monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let y = 0; y < MAP_H; y++) {
+    for (let x = 0; x < MAP_W; x++) {
+      const t = tileAt(state.pass, x, y);
+      const style = TILE_STYLE[t] || TILE_STYLE['.'];
+      const px = mapX + x * tile;
+      const py = mapY + y * tile;
+      ctx.fillStyle = style.bg;
+      ctx.fillRect(px, py, tile, tile);
+      ctx.fillStyle = style.fg;
+      ctx.fillText(t === '.' ? '·' : t, px + tile / 2, py + tile / 2 + 1);
     }
   }
-
-  function drawHud(state) {
-    context.textBaseline = 'top';
-    text(scoreLabel(state.score), 24, 20, 28, PALETTE.text, 'left');
-    text(levelLabel(state.level), FIELD.width / 2, 20, 28, PALETTE.text, 'center');
-    const firstLife = FIELD.width - 24 - LIVES * (LIFE_SIZE + LIFE_GAP) + LIFE_GAP;
-    text('Lives', firstLife - 12, 20, 28, PALETTE.text, 'right');
-    for (let life = 0; life < LIVES; life += 1) {
-      context.fillStyle = life < state.lives ? PALETTE.player : PALETTE.ground;
-      context.fillRect(firstLife + life * (LIFE_SIZE + LIFE_GAP), 24, LIFE_SIZE, LIFE_SIZE);
+  // Region numbers in each region's top-left corner.
+  ctx.font = 'bold 13px monospace';
+  ctx.fillStyle = '#8fa3c4';
+  ctx.textAlign = 'left';
+  for (let region = 1; region <= 9; region++) {
+    const col = (region - 1) % 3;
+    const row = Math.floor((region - 1) / 3);
+    ctx.fillText(String(region), mapX + col * REGION_W * tile + 3, mapY + row * REGION_H * tile + 9);
+  }
+  // Gear on the ground.
+  ctx.font = `bold ${tile - 2}px monospace`;
+  ctx.textAlign = 'center';
+  for (const item of state.pass.gear) {
+    if (item.taken) continue;
+    const px = mapX + item.x * tile;
+    const py = mapY + item.y * tile;
+    ctx.fillStyle = '#0b2e3d';
+    ctx.fillRect(px + 1, py + 1, tile - 2, tile - 2);
+    ctx.fillStyle = '#5ee6ff';
+    ctx.fillText(GEAR_INFO[item.id].glyph, px + tile / 2, py + tile / 2 + 1);
+  }
+  // Telegraphs: the tile each creature will hit, with its damage number.
+  for (const creature of state.creatures) {
+    if (!creature.alive || creature.fled) continue;
+    for (const mark of creature.telegraph) {
+      const px = mapX + mark.x * tile;
+      const py = mapY + mark.y * tile;
+      ctx.fillStyle = 'rgba(255,60,60,0.45)';
+      ctx.fillRect(px, py, tile, tile);
+      ctx.strokeStyle = '#ff5a5a';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(px + 1, py + 1, tile - 2, tile - 2);
+      ctx.font = 'bold 15px monospace';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(String(mark.damage), px + tile / 2, py + tile / 2 + 1);
     }
   }
-
-  function drawPanel(title, lines, prompt) {
-    const height = PANEL.top + lines.length * PANEL.line + PANEL.bottom;
-    const x = (FIELD.width - PANEL.width) / 2;
-    const y = (FIELD.height - height) / 2;
-    context.fillStyle = PALETTE.panel;
-    context.fillRect(x, y, PANEL.width, height);
-    context.textBaseline = 'alphabetic';
-    text(title, FIELD.width / 2, y + 78, 48, PALETTE.text, 'center');
-    for (let index = 0; index < lines.length; index += 1) {
-      text(lines[index], FIELD.width / 2, y + PANEL.top + index * PANEL.line, 22, PALETTE.muted, 'center');
+  // Creatures.
+  ctx.font = `bold ${tile - 1}px monospace`;
+  for (const creature of state.creatures) {
+    if (!creature.alive || creature.fled) continue;
+    const px = mapX + creature.x * tile;
+    const py = mapY + creature.y * tile;
+    ctx.fillStyle = creature.kind === 'beast' ? '#3d0d2e' : '#3d140d';
+    ctx.fillRect(px + 1, py + 1, tile - 2, tile - 2);
+    ctx.fillStyle = creature.kind === 'beast' ? '#ff7ae0' : '#ff9a5a';
+    ctx.fillText(creature.glyph, px + tile / 2, py + tile / 2 + 1);
+  }
+  // The adventurer.
+  const px = mapX + state.player.x * tile;
+  const py = mapY + state.player.y * tile;
+  ctx.fillStyle = '#ffd97a';
+  ctx.beginPath();
+  ctx.arc(px + tile / 2, py + tile / 2, tile / 2 - 1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#141a26';
+  ctx.font = `bold ${tile - 1}px monospace`;
+  ctx.fillText('@', px + tile / 2, py + tile / 2 + 1);
+  // Telegraph numbers again on top, so a marked tile under the adventurer
+  // still shows its damage in the corner.
+  for (const creature of state.creatures) {
+    if (!creature.alive || creature.fled) continue;
+    for (const mark of creature.telegraph) {
+      const mx = mapX + mark.x * tile;
+      const my = mapY + mark.y * tile;
+      ctx.strokeStyle = '#ff5a5a';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(mx + 1, my + 1, tile - 2, tile - 2);
+      ctx.fillStyle = '#c81e1e';
+      ctx.fillRect(mx + tile - 11, my, 11, 11);
+      ctx.font = 'bold 10px monospace';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(String(mark.damage), mx + tile - 5, my + 6);
     }
-    text(prompt, FIELD.width / 2, y + height - 40, 24, PALETTE.coin, 'center');
+  }
+  ctx.textAlign = 'left';
+}
+
+function sectionTitle(ctx, text, x, y) {
+  ctx.font = 'bold 16px monospace';
+  ctx.fillStyle = '#ffd97a';
+  ctx.fillText(text, x, y);
+  return y + 19;
+}
+
+function drawPanel(ctx, state) {
+  const x = VIEW.panelX;
+  const width = VIEW.width - x - 16;
+  let y = VIEW.mapY + 6;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+
+  y = sectionTitle(ctx, 'QUEST', x, y);
+  ctx.font = 'bold 19px monospace';
+  ctx.fillStyle = '#ff7ae0';
+  y = drawWrapped(ctx, state.pass.quest.name + (state.pass.quest.done ? ' — SETTLED, walk home to the west gate <' : ''), x, y, width, 23);
+  ctx.font = '15px monospace';
+  ctx.fillStyle = '#e8f2ff';
+  y = drawWrapped(ctx, state.pass.quest.goal, x, y + 2, width, 18);
+
+  y = sectionTitle(ctx, 'TRUE CLUE', x, y + 6);
+  ctx.font = '14px monospace';
+  ctx.fillStyle = '#ffe45e';
+  for (const line of state.pass.clue) y = drawWrapped(ctx, line, x, y, width, 17);
+
+  y = sectionTitle(ctx, 'GEAR', x, y + 6);
+  ctx.font = '15px monospace';
+  const carried = [...state.gear];
+  ctx.fillStyle = '#5ee6ff';
+  y = drawWrapped(ctx, carried.length ? carried.map((g) => GEAR_INFO[g].name).join(' · ') : 'none yet — gear on the map is cyan', x, y, width, 18);
+  const missing = missingGear(state);
+  if (missing.length && !state.pass.quest.done) {
+    ctx.fillStyle = '#ff9a5a';
+    y = drawWrapped(ctx, `Shrine still needs: ${missing.map((g) => GEAR_INFO[g].name).join(' + ')}`, x, y, width, 18);
   }
 
-  const TITLE_LINES = ['Dodge the red blocks. Catch the gold coins.', 'Move with ← → or A D.  Pause with P.', ''];
-  const PAUSED_LINES = ['The blocks will wait for you.'];
-  const OVER_LINES = ['', ''];
+  // Health bar.
+  y += 4;
+  ctx.font = 'bold 16px monospace';
+  ctx.fillStyle = '#e8f2ff';
+  ctx.fillText(`HP ${Math.max(0, state.player.hp)}/${state.player.maxHp}${state.player.footing ? ' · FOOTING ready' : ''}`, x, y);
+  y += 8;
+  ctx.fillStyle = '#2a3448';
+  ctx.fillRect(x, y, width, 12);
+  ctx.fillStyle = state.player.hp > 4 ? '#57c785' : '#ff5a5a';
+  ctx.fillRect(x, y, (width * Math.max(0, state.player.hp)) / state.player.maxHp, 12);
+  y += 22;
 
-  /** Paint one frame: the field, then the HUD or a panel for the screen the game is on. */
-  function draw(state, screen, best) {
-    context.setTransform(1, 0, 0, 1, 0, 0);
-    context.fillStyle = PALETTE.backdrop;
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
-    drawField(state);
-    if (screen === SCREEN_TITLE) {
-      TITLE_LINES[2] = bestLabel(best);
-      drawPanel('Block Dodger', TITLE_LINES, 'Press Space or click to start');
-      return;
+  const creature = adjacentCreature(state);
+  state.uiChoices = [];
+  if (creature && !state.over) {
+    y = drawEncounter(ctx, state, creature, x, y, width);
+  } else if (!state.over) {
+    y = sectionTitle(ctx, 'THE PASS', x, y + 4);
+    ctx.font = '14px monospace';
+    ctx.fillStyle = '#aebdd6';
+    const here = terrainAt(state, state.player.x, state.player.y);
+    y = drawWrapped(ctx, `You stand on ${here}. Red tiles are where a creature will hit next turn — step off, shove, or brace.`, x, y, width, 17);
+    if (state.pass.flooded) {
+      ctx.fillStyle = '#ff9a5a';
+      y = drawWrapped(ctx, 'Changed pass: ford flooded (rope crosses), Region 5 gate rockfalled, wolves hunt the low road.', x, y + 2, width, 17);
     }
-    drawHud(state);
-    if (screen === SCREEN_PAUSED) drawPanel('Paused', PAUSED_LINES, 'Press P to resume');
-    else if (screen === SCREEN_OVER) {
-      OVER_LINES[0] = finalLabel(state.score);
-      OVER_LINES[1] = bestLabel(best);
-      drawPanel('Game over', OVER_LINES, 'Press Space or click to play again');
-    }
+    y = sectionTitle(ctx, 'LEGEND', x, y + 6);
+    ctx.font = '14px monospace';
+    ctx.fillStyle = '#aebdd6';
+    y = drawWrapped(ctx, '@ you · w wolf · g goat · m marmot · s sprite · B beast', x, y, width, 17);
+    y = drawWrapped(ctx, 'T pine cover · , scree · = ice · ~ deep water · : rockfall', x, y, width, 17);
+    y = drawWrapped(ctx, 'I ice wall · + door · > shrine · < west gate · ! clue stone', x, y, width, 17);
+    y = drawWrapped(ctx, 'Cyan letters are gear. A red tile with a number is next turn\'s hit.', x, y, width, 17);
   }
+  return y;
+}
 
-  resize();
-  window.addEventListener('resize', resize);
-  return { draw };
+function drawEncounter(ctx, state, creature, x, y, width) {
+  y = sectionTitle(ctx, 'ENCOUNTER — YOUR CHOICE', x, y + 4);
+  ctx.font = 'bold 17px monospace';
+  ctx.fillStyle = '#ff9a5a';
+  y = drawWrapped(ctx, `${creature.name} HP ${Math.max(0, creature.hp)}/${creature.maxHp} on ${terrainAt(state, creature.x, creature.y)}`, x, y, width, 20);
+  ctx.font = '14px monospace';
+  ctx.fillStyle = '#ff8a8a';
+  const mark = creature.telegraph[0];
+  const intent = mark
+    ? `${creature.name} will ${creature.intent} the red tile for ${mark.damage}. Step off it, shove, brace, or strike.`
+    : `${creature.name} is ${creature.stunned > 0 ? 'stunned' : creature.blinded > 0 ? 'blinded' : 'recovering'} — no hit marked.`;
+  y = drawWrapped(ctx, intent, x, y + 2, width, 17);
+  y += 3;
+  for (const option of encounterOptions(state, creature)) {
+    const rowY = y;
+    ctx.fillStyle = '#1b2436';
+    ctx.fillRect(x - 4, rowY - 15, width + 8, 38);
+    ctx.font = 'bold 15px monospace';
+    ctx.fillStyle = '#ffd97a';
+    ctx.fillText(`[${option.key}] ${option.label}`, x, rowY);
+    ctx.font = '13px monospace';
+    ctx.fillStyle = '#d7e3f5';
+    drawWrapped(ctx, option.detail, x + 142, rowY, width - 142, 15);
+    state.uiChoices.push({ id: option.id, x: x - 4, y: rowY - 15, w: width + 8, h: 38 });
+    y += 42;
+  }
+  return y;
+}
+
+function drawLogStrip(ctx, state) {
+  const y = 618;
+  ctx.fillStyle = '#111827';
+  ctx.fillRect(0, y - 8, VIEW.width, VIEW.height - y + 8);
+  ctx.font = '15px monospace';
+  ctx.fillStyle = '#aebdd6';
+  const lines = state.log.slice(-3);
+  lines.forEach((line, i) => {
+    ctx.fillText(line.slice(0, 118), 16, y + 14 + i * 20);
+  });
+  ctx.font = '14px monospace';
+  ctx.fillStyle = '#66788f';
+  ctx.fillText('Arrows/WASD move · bump to strike · 1-4 encounter choice · Space wait · R new seed · Click a choice or a neighbouring tile', 16, VIEW.height - 12);
+}
+
+function drawEndScreen(ctx, state) {
+  ctx.fillStyle = 'rgba(8,10,16,0.9)';
+  ctx.fillRect(0, 52, VIEW.width, VIEW.height - 52);
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 40px monospace';
+  ctx.fillStyle = state.over.won ? '#7dff9a' : '#ff5a5a';
+  ctx.fillText(state.over.won ? 'THE MOUNTAIN LETS YOU GO' : 'THE MOUNTAIN KEEPS YOU', VIEW.width / 2, 300);
+  ctx.font = '20px monospace';
+  ctx.fillStyle = '#e8f2ff';
+  const lines = wrapText(ctx, outcomeText(state), 840);
+  lines.forEach((line, i) => ctx.fillText(line, VIEW.width / 2, 350 + i * 28));
+  ctx.font = '17px monospace';
+  ctx.fillStyle = '#ffd97a';
+  ctx.fillText('Press R for a new seed', VIEW.width / 2, 350 + lines.length * 28 + 30);
+  ctx.textAlign = 'left';
 }

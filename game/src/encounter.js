@@ -1,0 +1,205 @@
+// Slope & Shove: every ordinary encounter is a readable choice.
+// The creature marks the tile it will hit and the damage it will deal.
+// You answer: strike it, shove it onto mountain terrain, brace behind your
+// footing, step off the marked tile, or spend a gear verb. Terrain decides
+// what a shove is worth: scree stuns, ice slides, water traps, rock bruises.
+
+import { isPassable, tileAt } from './pass.js';
+import { killCreature } from './creatures.js';
+
+export const TERRAIN_NAMES = {
+  '.': 'open ground',
+  ',': 'scree',
+  '=': 'ice',
+  '~': 'deep water',
+  'T': 'pine cover',
+  ':': 'rockfall',
+  '*': 'deep snow',
+  '+': 'gate stones',
+  '#': 'rock wall',
+};
+
+export function terrainAt(state, x, y) {
+  return TERRAIN_NAMES[tileAt(state.pass, x, y)] || 'open ground';
+}
+
+function shoveTarget(state, creature, distance) {
+  const dx = Math.sign(creature.x - state.player.x);
+  const dy = Math.sign(creature.y - state.player.y);
+  let x = creature.x;
+  let y = creature.y;
+  let hitWall = false;
+  for (let step = 0; step < distance; step++) {
+    const nx = x + dx;
+    const ny = y + dy;
+    if (!isPassable(state.pass, nx, ny, new Set(['rope', 'crampons']))) {
+      hitWall = true;
+      break;
+    }
+    x = nx;
+    y = ny;
+    if (tileAt(state.pass, x, y) === '=') {
+      // Ice carries the shove one tile further.
+      const sx = x + dx;
+      const sy = y + dy;
+      if (isPassable(state.pass, sx, sy, new Set(['rope', 'crampons']))) {
+        x = sx;
+        y = sy;
+      }
+    }
+  }
+  return { x, y, hitWall, tile: tileAt(state.pass, x, y) };
+}
+
+export function encounterOptions(state, creature) {
+  const footing = state.player.footing;
+  const strikeDamage = 3 + (footing ? 1 : 0) + (['=', ','].includes(tileAt(state.pass, creature.x, creature.y)) ? 1 : 0);
+  const shove = shoveTarget(state, creature, footing ? 2 : 1);
+  const shoveText = shove.hitWall
+    ? 'into rock: 2 dmg, stunned'
+    : `onto ${TERRAIN_NAMES[shove.tile] || 'ground'}${shove.tile === ',' ? ': 2 dmg, stunned' : shove.tile === '=' ? ': slides, 1 dmg' : shove.tile === '~' ? ': trapped a turn' : shove.tile === 'T' ? ': tangled, loses turn' : ': 1 dmg; its hit still lands'}`;
+  const options = [
+    {
+      key: '1',
+      id: 'strike',
+      label: 'STRIKE',
+      detail: `deal ${strikeDamage}; marked tile still hits for ${creature.damage} if you stay`,
+    },
+    {
+      key: '2',
+      id: 'shove',
+      label: 'SHOVE',
+      detail: shoveText,
+    },
+    {
+      key: '3',
+      id: 'brace',
+      label: 'BRACE',
+      detail: state.gear.has('shield')
+        ? 'shield takes it all: 0 dmg, gain Footing'
+        : `take ${Math.floor(creature.damage / 2)} of ${creature.damage}, gain Footing (+1 strike, shove 2)`,
+    },
+  ];
+  const gearVerb = gearVerbFor(state, creature);
+  if (gearVerb) options.push({ key: '4', ...gearVerb });
+  return options;
+}
+
+export function gearVerbFor(state, creature) {
+  if (state.gear.has('rope')) {
+    return { id: 'pull', label: 'ROPE PULL', detail: 'drag it onto the worst ground beside it: 2 dmg, stunned' };
+  }
+  if (state.gear.has('lantern') && (creature.kind === 'wolf' || creature.kind === 'sprite')) {
+    return { id: 'flash', label: 'LANTERN FLASH', detail: 'blind it: its marked hit is cancelled' };
+  }
+  if (state.gear.has('bell')) {
+    return { id: 'bell', label: 'RING BELL', detail: 'it flees 3 tiles; the encounter ends' };
+  }
+  if (state.gear.has('herbs')) {
+    return { id: 'herbs', label: 'EAT HERBS', detail: 'heal 4; the marked hit still lands' };
+  }
+  return null;
+}
+
+function hurtCreature(state, creature, amount, cause) {
+  creature.hp -= amount;
+  state.log.push(`${creature.name} takes ${amount} (${cause}). HP ${Math.max(0, creature.hp)}/${creature.maxHp}.`);
+  if (creature.hp <= 0) killCreature(state, creature, cause);
+  if (creature.kind === 'beast' && creature.alive && (creature.hp <= 3 || creature.shovedOntoScree >= 2)) {
+    creature.fled = true;
+    creature.telegraph = [];
+    state.beastDriven = true;
+    state.log.push('The beast breaks and flees the pass. Driven out!');
+  }
+}
+
+export function resolveChoice(state, creature, choiceId) {
+  const player = state.player;
+  if (choiceId === 'strike') {
+    const damage = 3 + (player.footing ? 1 : 0) + (['=', ','].includes(tileAt(state.pass, creature.x, creature.y)) ? 1 : 0);
+    player.footing = false;
+    hurtCreature(state, creature, damage, 'your strike');
+  } else if (choiceId === 'shove') {
+    const distance = player.footing ? 2 : 1;
+    player.footing = false;
+    const target = shoveTarget(state, creature, distance);
+    creature.x = target.x;
+    creature.y = target.y;
+    if (target.hitWall) {
+      hurtCreature(state, creature, 2, 'shoved into rock');
+      creature.stunned = Math.max(creature.stunned, 1);
+    } else if (target.tile === ',') {
+      creature.shovedOntoScree++;
+      hurtCreature(state, creature, 2, 'shoved onto scree');
+      creature.stunned = Math.max(creature.stunned, 1);
+    } else if (target.tile === '=') {
+      hurtCreature(state, creature, 1, 'shoved across ice');
+    } else if (target.tile === '~') {
+      creature.stunned = Math.max(creature.stunned, 1);
+      state.log.push(`${creature.name} flounders in deep water (trapped).`);
+    } else if (target.tile === 'T') {
+      creature.stunned = Math.max(creature.stunned, 1);
+      state.log.push(`${creature.name} tangles in the pines (loses its turn).`);
+    } else {
+      hurtCreature(state, creature, 1, 'shoved back');
+    }
+  } else if (choiceId === 'brace') {
+    player.bracing = true;
+    player.footing = true;
+    state.log.push(state.gear.has('shield') ? 'You brace behind the shield.' : 'You brace and take your footing.');
+  } else if (choiceId === 'pull') {
+    const spots = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+      .map(([dx, dy]) => ({ x: creature.x + dx, y: creature.y + dy }))
+      .filter((t) => isPassable(state.pass, t.x, t.y, new Set(['rope', 'crampons'])))
+      .sort((a, b) => terrainRank(tileAt(state.pass, b.x, b.y)) - terrainRank(tileAt(state.pass, a.x, a.y)));
+    if (spots.length) {
+      creature.x = spots[0].x;
+      creature.y = spots[0].y;
+      if (tileAt(state.pass, creature.x, creature.y) === ',') creature.shovedOntoScree++;
+      hurtCreature(state, creature, 2, 'rope pull');
+      creature.stunned = Math.max(creature.stunned, 1);
+    }
+  } else if (choiceId === 'flash') {
+    creature.blinded = 1;
+    creature.telegraph = [];
+    state.log.push(`Lantern flash: ${creature.name} is blinded, its hit cancelled.`);
+  } else if (choiceId === 'bell') {
+    creature.fled = true;
+    creature.telegraph = [];
+    state.log.push(`The bell rings out; ${creature.name} flees.`);
+  } else if (choiceId === 'herbs') {
+    state.gear.delete('herbs');
+    player.hp = Math.min(player.maxHp, player.hp + 4);
+    state.log.push(`You eat the herbs (+4 HP, now ${player.hp}/${player.maxHp}).`);
+  }
+}
+
+function terrainRank(tile) {
+  return { ',': 5, '~': 4, '=': 3, 'T': 2, ':': 1 }[tile] || 0;
+}
+
+export function resolveTelegraphs(state) {
+  const player = state.player;
+  for (const creature of state.creatures) {
+    if (!creature.alive || creature.fled || creature.stunned > 0 || creature.blinded > 0 || creature.trapped > 0) continue;
+    const dist = Math.abs(creature.x - player.x) + Math.abs(creature.y - player.y);
+    // A shove that pushes a creature out of lunge range cancels its hit;
+    // a goat only rams while it still lines up with you.
+    if (creature.kind !== 'goat' && dist > 2) continue;
+    if (creature.kind === 'goat' && creature.x !== player.x && creature.y !== player.y) continue;
+    const hit = creature.telegraph.find((t) => t.x === player.x && t.y === player.y);
+    if (!hit) continue;
+    let damage = hit.damage;
+    if (player.bracing) damage = state.gear.has('shield') ? 0 : Math.floor(damage / 2);
+    if (tileAt(state.pass, player.x, player.y) === 'T') damage = Math.max(0, damage - 1);
+    player.hp -= damage;
+    state.lastHitBy = creature.name;
+    state.log.push(`${creature.name} ${creature.intent.toLowerCase()}s the marked tile: you take ${damage}. HP ${Math.max(0, player.hp)}/${player.maxHp}.`);
+    if (creature.kind === 'marmot' && state.gear.has('herbs') && damage > 0) {
+      state.gear.delete('herbs');
+      state.log.push('The marmot snatches your herbs and bolts.');
+      creature.fled = true;
+    }
+  }
+  player.bracing = false;
+}
