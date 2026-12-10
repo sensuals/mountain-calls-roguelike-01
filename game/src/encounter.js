@@ -88,7 +88,7 @@ export function encounterOptions(state, creature) {
 export function gearVerbFor(state, creature) {
   // The rope frays: one pull per foe, then the next gear verb takes the slot.
   if (state.gear.has('rope') && state.ropeSpentFor !== creature.id) {
-    return { id: 'pull', label: 'ROPE PULL', detail: 'drag 2 tiles to worst ground: 2 dmg, stunned, hit off — rope frays, 1x per foe' };
+    return { id: 'pull', label: 'ROPE PULL', detail: 'drag 2 tiles to worst ground: 2 dmg, stunned — rope frays, 1x/foe' };
   }
   if (state.gear.has('lantern') && (creature.kind === 'wolf' || creature.kind === 'sprite')) {
     return { id: 'flash', label: 'LANTERN FLASH', detail: 'blind it: its marked hit is cancelled' };

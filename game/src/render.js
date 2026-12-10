@@ -219,7 +219,12 @@ function drawPanel(ctx, state) {
   y = sectionTitle(ctx, 'QUEST', x, y);
   ctx.font = 'bold 19px monospace';
   ctx.fillStyle = '#ff7ae0';
-  y = drawWrapped(ctx, state.pass.quest.name + (state.pass.quest.done ? ' — SETTLED, walk home to the west gate <' : ''), x, y, width, 23);
+  y = drawWrapped(ctx, state.pass.quest.name + (state.pass.quest.done ? ' — SETTLED' : ''), x, y, width, 23);
+  if (state.pass.quest.done) {
+    ctx.font = '15px monospace';
+    ctx.fillStyle = '#7dff9a';
+    y = drawWrapped(ctx, 'Walk home to the west gate <', x, y, width, 18);
+  }
   ctx.font = '15px monospace';
   ctx.fillStyle = '#e8f2ff';
   y = drawWrapped(ctx, state.pass.quest.goal, x, y + 2, width, 18);
@@ -288,10 +293,10 @@ function drawEncounter(ctx, state, creature, x, y, width) {
   const intent = mark
     ? `${creature.name} will ${creature.intent} the red tile for ${mark.damage}. Step off it (it re-marks you next turn), shove, brace, or strike.`
     : `${creature.name} is ${creature.stunned > 0 ? 'stunned' : creature.blinded > 0 ? 'blinded' : 'recovering'} — no hit marked.`;
-  y = drawWrapped(ctx, intent, x, y + 2, width, 17);
+  y = drawWrapped(ctx, intent, x, y + 2, width, 16);
   ctx.font = '12px monospace';
   ctx.fillStyle = '#8fa3c4';
-  y = drawWrapped(ctx, '@ you · red tile + number = next hit · , scree · ~ deep water · = ice · I ice wall · > shrine · cyan = gear', x, y + 2, width, 15);
+  y = drawWrapped(ctx, '@ you · red tile + number = next hit · , scree · ~ deep water · = ice · I ice wall · > shrine · cyan = gear', x, y + 2, width, 13);
   y += 3;
   for (const option of encounterOptions(state, creature)) {
     const rowY = y;
