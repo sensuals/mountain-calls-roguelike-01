@@ -301,7 +301,7 @@ function drawEncounter(ctx, state, creature, x, y, width) {
   const intent = mark
     ? `${creature.name} will ${creature.intent} the red tile for ${mark.damage}. Stun cancels it; a killing strike lands first. Step off: pursues two tiles, next mark +1.`
     : `${creature.name} is ${creature.stunned > 0 ? 'stunned — its marked hit was cancelled' : creature.blinded > 0 ? 'blinded' : 'recovering'} — no hit marked.`;
-  y = drawWrapped(ctx, intent, x, y + 2, width, 16);
+  y = drawWrapped(ctx, intent, x, y + 2, width, 15);
   ctx.font = '12px monospace';
   ctx.fillStyle = '#8fa3c4';
   y = drawWrapped(ctx, '@ you · red tile + number = next hit · , scree · ~ deep water · = ice · I ice wall · > shrine · cyan = gear', x, y + 2, width, 13);
@@ -317,7 +317,7 @@ function drawEncounter(ctx, state, creature, x, y, width) {
     ctx.fillStyle = '#d7e3f5';
     drawWrapped(ctx, option.detail, x + 142, rowY, width - 142, 15);
     state.uiChoices.push({ id: option.id, x: x - 4, y: rowY - 15, w: width + 8, h: 33 });
-    y += 36;
+    y += 34;
   }
   return y;
 }
