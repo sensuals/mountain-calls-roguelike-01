@@ -43,7 +43,7 @@ export function applyShot(state, shot) {
     state.caption = 'SEED 7 — WOLF LUNGES FOR 2: FLASH · BRACE · STRIKE · SHOVE?';
     state.log = [
       'Wolf on the ice. Its lunge marks your tile for 2.',
-      'Flash blinds it; brace then strike; shove slides it on — it comes back.',
+      'Flash scorches and blinds it — but a blinded wolf returns angrier (+1).',
     ];
   } else if (shot === 'quest') {
     // A different seed, a different quest: Seed 8 hunts the beast. The ice
@@ -77,7 +77,7 @@ export function applyShot(state, shot) {
     state.caption = 'RETURN — FORD FLOODED · GATE ROCKFALLED · GOAT CHARGES 3';
     state.log = [
       'THE PASS HAS CHANGED: ford flooded, Region 5 gate rockfalled (outlined).',
-      'Curse broken. Mid-ford on the rope; the goat charges your column for 3.',
+      'Curse broken. Mid-ford on the rope — the flood costs 1 HP each turn you stay.',
     ];
   } else if (shot === 'end') {
     // Seed 7 comes home: curse settled, changed pass crossed, west gate.

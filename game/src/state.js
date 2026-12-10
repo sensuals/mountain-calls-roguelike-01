@@ -45,6 +45,13 @@ export function missingGear(state) {
 
 function finishTurn(state) {
   if (state.over) return;
+  // The flooded ford keeps rising: every turn spent standing in it costs
+  // 1 HP, so slow lines at the ford pay for their extra turns.
+  if (state.pass.flooded && tileAt(state.pass, state.player.x, state.player.y) === '~') {
+    state.player.hp -= 1;
+    state.deathCause = 'the rising flood';
+    state.log.push('The flood rises around your boots (1 dmg).');
+  }
   resolveTelegraphs(state);
   if (state.player.hp <= 0) {
     endRun(state, false);

@@ -60,7 +60,7 @@ export function encounterOptions(state, creature) {
   const shoveText = shove.hitWall
     ? 'into rock: 2 dmg, stunned 1 turn; you take its tile'
     : shove.slid
-      ? `slides across ice to ${TERRAIN_NAMES[shove.tile] || 'open ground'}: 1 dmg — only shove slides it`
+      ? `slides across ice to ${TERRAIN_NAMES[shove.tile] || 'open ground'}: 1 dmg, lunge falls short (hit cancelled)`
       : `onto ${TERRAIN_NAMES[shove.tile] || 'ground'}${shove.tile === ',' ? ': 2 dmg, stunned 1 turn; you take its tile' : shove.tile === '~' ? ': trapped 1 turn; you take its tile' : shove.tile === 'T' ? ': tangled 1 turn; you take its tile' : ': 1 dmg; its hit still lands'}`;
   const options = [
     {
@@ -94,7 +94,7 @@ export function encounterOptions(state, creature) {
 export function gearVerbFor(state, creature) {
   // The rope frays: one pull per foe, then the next gear verb takes the slot.
   if (state.gear.has('rope') && state.ropeSpentFor !== creature.id) {
-    return { id: 'pull', label: 'ROPE PULL', detail: 'drag two tiles to worst ground: 4 dmg scree/water, else 2; stunned (frays)' };
+    return { id: 'pull', label: 'ROPE PULL', detail: 'drag two tiles to worst ground: 4 dmg scree/water, else 2; stunned; rope frays (1x/foe)' };
   }
   if (state.gear.has('lantern') && (creature.kind === 'wolf' || creature.kind === 'sprite') && state.flashSpentFor !== creature.id) {
     return { id: 'flash', label: 'FLASH', detail: 'scorches 1, blinds 1 turn: hit cancelled (1x/foe)' };
