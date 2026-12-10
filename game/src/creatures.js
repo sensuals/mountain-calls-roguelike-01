@@ -95,14 +95,16 @@ export function markTelegraphs(state) {
     creature.telegraph = [];
     if (!creature.alive || creature.fled || creature.stunned > 0 || creature.blinded > 0) continue;
     // A foe that spent its turn pursuing cannot mark that turn, but it
-    // arrives angry: the mark after hits one harder.
+    // arrives angry: the mark after hits one harder. A foe you stunned or
+    // blinded returns angrier too — cancelling a hit is never free.
     if (creature.pursued) {
       creature.pursued = false;
       creature.pursuitBonus = 1;
       continue;
     }
-    const bonus = creature.pursuitBonus || 0;
+    const bonus = Math.min(1, (creature.pursuitBonus || 0) + (creature.angry ? 1 : 0));
     creature.pursuitBonus = 0;
+    creature.angry = false;
     const dist = Math.abs(creature.x - player.x) + Math.abs(creature.y - player.y);
     if (dist > 6) continue;
     if (creature.kind === 'goat') {

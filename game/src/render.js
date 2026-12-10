@@ -114,6 +114,18 @@ function drawMap(ctx, state) {
     const row = Math.floor((region - 1) / 3);
     ctx.fillText(String(region), mapX + col * REGION_W * tile + 3, mapY + row * REGION_H * tile + 9);
   }
+  // On the way home the changed tiles are outlined: flooded ford, rockfall.
+  if (state.pass.flooded) {
+    ctx.strokeStyle = '#ff9a5a';
+    ctx.lineWidth = 1.5;
+    for (let y = 0; y < MAP_H; y++) {
+      for (let x = 0; x < MAP_W; x++) {
+        const t = tileAt(state.pass, x, y);
+        const isFord = t === '~' && Math.abs(y - state.pass.river.fordY) <= 1 && Math.abs(x - state.pass.river.x) <= 1;
+        if (t === ':' || isFord) ctx.strokeRect(mapX + x * tile + 1, mapY + y * tile + 1, tile - 2, tile - 2);
+      }
+    }
+  }
   // Gear on the ground.
   ctx.font = `bold ${tile - 2}px monospace`;
   ctx.textAlign = 'center';
@@ -148,7 +160,7 @@ function drawMap(ctx, state) {
     if (!creature.alive || creature.fled) continue;
     const px = mapX + creature.x * tile;
     const py = mapY + creature.y * tile;
-    ctx.fillStyle = creature.kind === 'beast' ? '#3d0d2e' : '#3d140d';
+    ctx.fillStyle = creature.kind === 'beast' ? 'rgba(61,13,46,0.78)' : 'rgba(61,20,13,0.78)';
     ctx.fillRect(px + 1, py + 1, tile - 2, tile - 2);
     ctx.fillStyle = creature.kind === 'beast' ? '#ff7ae0' : '#ff9a5a';
     ctx.fillText(creature.glyph, px + tile / 2, py + tile / 2 + 1);
@@ -299,7 +311,7 @@ function drawEncounter(ctx, state, creature, x, y, width) {
   ctx.fillStyle = '#ff8a8a';
   const mark = creature.telegraph[0];
   const intent = mark
-    ? `${creature.name} will ${creature.intent} the red tile for ${mark.damage}. Stun cancels it; a killing strike lands first. Step off: pursues two tiles, next mark +1.`
+    ? `${creature.name} will ${creature.intent} the red tile for ${mark.damage}. Stun cancels it; blinded foes return angrier (+1). Killing strikes land first. Step off: pursues two tiles, next mark +1.`
     : `${creature.name} is ${creature.stunned > 0 ? 'stunned — its marked hit was cancelled' : creature.blinded > 0 ? 'blinded' : 'recovering'} — no hit marked.`;
   y = drawWrapped(ctx, intent, x, y + 2, width, 15);
   ctx.font = '12px monospace';

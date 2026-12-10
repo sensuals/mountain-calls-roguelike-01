@@ -69,15 +69,15 @@ export function applyShot(state, shot) {
     carry(state, ['rope', 'crampons', 'lantern', 'salt']);
     state.pass.quest.done = true;
     applyReturnChange(state);
-    setTile(state.pass, 17, 10, ',');
-    placePlayer(state, 17, 12);
+    setTile(state.pass, 19, 10, ',');
+    placePlayer(state, 19, 12);
     state.player.hp = 6;
     state.turn = 79;
-    onlyCreature(state, makeCreature(3, 'goat', 17, 11));
+    onlyCreature(state, makeCreature(3, 'goat', 19, 11));
     state.caption = 'RETURN — FORD FLOODED · GATE ROCKFALLED · GOAT CHARGES 3';
     state.log = [
-      'THE PASS HAS CHANGED: ford flooded, Region 5 gate rockfalled.',
-      'Curse broken. Rope crosses the flood; the goat charges your column for 3.',
+      'THE PASS HAS CHANGED: ford flooded, Region 5 gate rockfalled (outlined).',
+      'Curse broken. Mid-ford on the rope; the goat charges your column for 3.',
     ];
   } else if (shot === 'end') {
     // Seed 7 comes home: curse settled, changed pass crossed, west gate.

@@ -94,7 +94,7 @@ export function encounterOptions(state, creature) {
 export function gearVerbFor(state, creature) {
   // The rope frays: one pull per foe, then the next gear verb takes the slot.
   if (state.gear.has('rope') && state.ropeSpentFor !== creature.id) {
-    return { id: 'pull', label: 'ROPE PULL', detail: 'drag two tiles to worst ground: 3 dmg scree/water, else 2; stunned (frays)' };
+    return { id: 'pull', label: 'ROPE PULL', detail: 'drag two tiles to worst ground: 4 dmg scree/water, else 2; stunned (frays)' };
   }
   if (state.gear.has('lantern') && (creature.kind === 'wolf' || creature.kind === 'sprite') && state.flashSpentFor !== creature.id) {
     return { id: 'flash', label: 'FLASH', detail: 'scorches 1, blinds 1 turn: hit cancelled (1x/foe)' };
@@ -185,12 +185,13 @@ export function resolveChoice(state, creature, choiceId) {
       creature.telegraph = [];
       const landed = tileAt(state.pass, creature.x, creature.y);
       if (landed === ',') creature.shovedOntoScree++;
-      hurtCreature(state, creature, [',', '~', '='].includes(landed) ? 3 : 2, 'rope pull');
+      hurtCreature(state, creature, [',', '~'].includes(landed) ? 4 : landed === '=' ? 3 : 2, 'rope pull');
       creature.stunned = Math.max(creature.stunned, 1);
     }
   } else if (choiceId === 'flash') {
     state.flashSpentFor = creature.id;
     creature.blinded = 1;
+    creature.angry = true;
     creature.telegraph = [];
     hurtCreature(state, creature, 1, 'lantern flash');
     state.log.push(`Lantern flash: ${creature.name} is blinded for 1 turn, its hit cancelled.`);
