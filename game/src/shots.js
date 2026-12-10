@@ -55,35 +55,37 @@ export function applyShot(state, shot) {
     ];
     state.caption = 'SEED 8 — BEAST QUEST · ICE WALL: CRAMPONS PASS';
     state.log = [
-      'Seed 8 re-rolls the pass: ford at row 5 (Seed 6: row 4); the beast dens by the shrine.',
-      'Ice wall bars Region 9. Crampons: PASS. Lantern carried — the clue named it; the bell drives beasts.',
+      'Bare boots slid off this wall. Crampons on: PASS. Seed 8 re-rolls the pass — ford at row 5 (Seed 6: row 4).',
+      'Lantern carried — the clue named it; the bell drives beasts. The beast dens by the shrine.',
     ];
   } else if (shot === 'return') {
-    // Quest settled: the ford is flooded, the gate rockfalled, and a goat
-    // charges down the flooded bank — step off its line, or shove it.
-    carry(state, ['rope', 'crampons', 'lantern', 'shield']);
+    // A third seed, the third quest: Seed 7 broke the curse. On the way
+    // home the ford is flooded, the gate rockfalled, and a goat charges
+    // down the flooded bank — step off its line, or shove it.
+    carry(state, ['rope', 'crampons', 'lantern', 'salt']);
     state.pass.quest.done = true;
     applyReturnChange(state);
-    setTile(state.pass, 17, 11, ',');
-    placePlayer(state, 17, 13);
-    state.player.hp = 9;
+    setTile(state.pass, 17, 10, ',');
+    placePlayer(state, 17, 12);
+    state.player.hp = 6;
     state.turn = 79;
-    onlyCreature(state, makeCreature(3, 'goat', 17, 12));
+    onlyCreature(state, makeCreature(3, 'goat', 17, 11));
     state.caption = 'RETURN — FORD FLOODED · GATE ROCKFALLED · GOAT CHARGES 3';
     state.log = [
       'THE PASS HAS CHANGED: ford flooded, Region 5 gate rockfalled.',
-      'Relic carried. Rope crosses the flood; the goat charges your column for 3.',
+      'Curse broken. Rope crosses the flood; the goat charges your column for 3.',
     ];
   } else if (shot === 'end') {
-    carry(state, ['rope', 'crampons', 'lantern', 'shield']);
-    state.pass.quest.done = true;
-    placePlayer(state, state.pass.entry.x, state.pass.entry.y);
-    state.player.hp = 7;
-    state.kills = 5;
-    state.turn = 87;
-    state.creatures = [];
-    state.log = ['The west gate, at last. Home.'];
-    endRun(state, true);
+    // Death ends the run: Seed 8's beast hunt ends on the Ice Bridge.
+    carry(state, ['rope', 'crampons', 'lantern', 'bell']);
+    placePlayer(state, 25, 23);
+    state.player.hp = 0;
+    state.kills = 4;
+    state.turn = 71;
+    state.lastHitBy = 'goat charge 3 on ice';
+    onlyCreature(state, makeCreature(4, 'goat', 25, 22));
+    state.log = ['The charge takes you on the ice. The mountain keeps you.'];
+    endRun(state, false);
   }
   markTelegraphs(state);
   return state;

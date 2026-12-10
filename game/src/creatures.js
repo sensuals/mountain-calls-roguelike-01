@@ -94,6 +94,11 @@ export function markTelegraphs(state) {
   for (const creature of state.creatures) {
     creature.telegraph = [];
     if (!creature.alive || creature.fled || creature.stunned > 0 || creature.blinded > 0) continue;
+    // A foe that spent its turn pursuing two tiles has no wind left to mark.
+    if (creature.pursued) {
+      creature.pursued = false;
+      continue;
+    }
     const dist = Math.abs(creature.x - player.x) + Math.abs(creature.y - player.y);
     if (dist > 6) continue;
     if (creature.kind === 'goat') {
@@ -121,24 +126,28 @@ export function stepCreatures(state) {
       continue;
     }
     if (creature.blinded > 0) creature.blinded--;
-    const dist = Math.abs(creature.x - player.x) + Math.abs(creature.y - player.y);
-    if (dist <= 1 || dist > 6) continue;
     if (creature.kind === 'sprite' && state.turn % 2 === 0) {
       blinkToward(state, creature);
       continue;
     }
-    const options = [[1, 0], [-1, 0], [0, 1], [0, -1]]
-      .map(([dx, dy]) => ({ x: creature.x + dx, y: creature.y + dy }))
-      .filter((t) => isPassable(pass, t.x, t.y, new Set(['rope', 'crampons'])))
-      .filter((t) => tileAt(pass, t.x, t.y) !== '~')
-      .filter((t) => !(t.x === player.x && t.y === player.y))
-      .filter((t) => !state.creatures.some((c) => c.alive && c.x === t.x && c.y === t.y))
-      .sort((a, b) => {
-        const da = Math.abs(a.x - player.x) + Math.abs(a.y - player.y);
-        const db = Math.abs(b.x - player.x) + Math.abs(b.y - player.y);
-        return da - db;
-      });
-    if (options.length) {
+    // Pursuit: a foe whose marked tile you stepped off moves two tiles.
+    const steps = state.pursuitFor === creature.id ? 2 : 1;
+    if (steps === 2) creature.pursued = true;
+    for (let s = 0; s < steps; s++) {
+      const dist = Math.abs(creature.x - player.x) + Math.abs(creature.y - player.y);
+      if (dist <= 1 || dist > 6) break;
+      const options = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+        .map(([dx, dy]) => ({ x: creature.x + dx, y: creature.y + dy }))
+        .filter((t) => isPassable(pass, t.x, t.y, new Set(['rope', 'crampons'])))
+        .filter((t) => tileAt(pass, t.x, t.y) !== '~')
+        .filter((t) => !(t.x === player.x && t.y === player.y))
+        .filter((t) => !state.creatures.some((c) => c.alive && c.x === t.x && c.y === t.y))
+        .sort((a, b) => {
+          const da = Math.abs(a.x - player.x) + Math.abs(a.y - player.y);
+          const db = Math.abs(b.x - player.x) + Math.abs(b.y - player.y);
+          return da - db;
+        });
+      if (!options.length) break;
       creature.x = options[0].x;
       creature.y = options[0].y;
       if (tileAt(pass, creature.x, creature.y) === ',') {
@@ -146,9 +155,11 @@ export function stepCreatures(state) {
         creature.stunned = 1;
         state.log.push(`${creature.name} slips on scree (-1 HP, stunned).`);
         if (creature.hp <= 0) killCreature(state, creature, 'the scree');
+        break;
       }
     }
   }
+  state.pursuitFor = null;
 }
 
 function blinkToward(state, creature) {

@@ -153,9 +153,17 @@ function drawMap(ctx, state) {
     ctx.fillStyle = creature.kind === 'beast' ? '#ff7ae0' : '#ff9a5a';
     ctx.fillText(creature.glyph, px + tile / 2, py + tile / 2 + 1);
   }
-  // The adventurer, ringed white so the eye finds @ even on a marked tile.
+  // Lantern light: a warm pool around @ when the lantern is carried.
   const px = mapX + state.player.x * tile;
   const py = mapY + state.player.y * tile;
+  if (state.gear.has('lantern')) {
+    const grad = ctx.createRadialGradient(px + tile / 2, py + tile / 2, tile, px + tile / 2, py + tile / 2, tile * 3.2);
+    grad.addColorStop(0, 'rgba(255,205,90,0.20)');
+    grad.addColorStop(1, 'rgba(255,205,90,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(px - tile * 3, py - tile * 3, tile * 7, tile * 7);
+  }
+  // The adventurer, ringed white so the eye finds @ even on a marked tile.
   ctx.fillStyle = '#ffd97a';
   ctx.beginPath();
   ctx.arc(px + tile / 2, py + tile / 2, tile / 2 - 1, 0, Math.PI * 2);
@@ -291,8 +299,8 @@ function drawEncounter(ctx, state, creature, x, y, width) {
   ctx.fillStyle = '#ff8a8a';
   const mark = creature.telegraph[0];
   const intent = mark
-    ? `${creature.name} will ${creature.intent} the red tile for ${mark.damage}. Step off it (it re-marks you next turn), shove, brace, or strike.`
-    : `${creature.name} is ${creature.stunned > 0 ? 'stunned' : creature.blinded > 0 ? 'blinded' : 'recovering'} — no hit marked.`;
+    ? `${creature.name} will ${creature.intent} the red tile for ${mark.damage}. Stun cancels it. Step off: pursues 2, then cannot mark.`
+    : `${creature.name} is ${creature.stunned > 0 ? 'stunned — its marked hit was cancelled' : creature.blinded > 0 ? 'blinded' : 'recovering'} — no hit marked.`;
   y = drawWrapped(ctx, intent, x, y + 2, width, 16);
   ctx.font = '12px monospace';
   ctx.fillStyle = '#8fa3c4';

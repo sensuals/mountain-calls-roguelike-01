@@ -56,8 +56,8 @@ export function encounterOptions(state, creature) {
   const strikeDamage = 3 + (footing ? 1 : 0) + (['=', ','].includes(tileAt(state.pass, creature.x, creature.y)) ? 1 : 0);
   const shove = shoveTarget(state, creature, footing ? 2 : 1);
   const shoveText = shove.hitWall
-    ? 'into rock: 2 dmg, stunned'
-    : `onto ${TERRAIN_NAMES[shove.tile] || 'ground'}${shove.tile === ',' ? ': 2 dmg, stunned' : shove.tile === '=' ? ': slides on, 1 dmg — only shove slides it' : shove.tile === '~' ? ': trapped a turn — only shove dunks it' : shove.tile === 'T' ? ': tangled, loses turn' : ': 1 dmg; its hit still lands'}`;
+    ? 'into rock: 2 dmg, stunned; you take its tile'
+    : `onto ${TERRAIN_NAMES[shove.tile] || 'ground'}${shove.tile === ',' ? ': 2 dmg, stunned; you take its tile' : shove.tile === '=' ? ': slides on, 1 dmg — only shove slides it' : shove.tile === '~' ? ': trapped a turn; you take its tile' : shove.tile === 'T' ? ': tangled, loses turn; you take its tile' : ': 1 dmg; its hit still lands'}`;
   const options = [
     {
       key: '1',
@@ -88,7 +88,7 @@ export function encounterOptions(state, creature) {
 export function gearVerbFor(state, creature) {
   // The rope frays: one pull per foe, then the next gear verb takes the slot.
   if (state.gear.has('rope') && state.ropeSpentFor !== creature.id) {
-    return { id: 'pull', label: 'ROPE PULL', detail: 'drag 2 tiles to worst ground: 2 dmg, stunned — rope frays, 1x/foe' };
+    return { id: 'pull', label: 'ROPE PULL', detail: 'drag 2 tiles to worst ground: 2 dmg, stunned (frays)' };
   }
   if (state.gear.has('lantern') && (creature.kind === 'wolf' || creature.kind === 'sprite')) {
     return { id: 'flash', label: 'LANTERN FLASH', detail: 'blind it: its marked hit is cancelled' };
@@ -126,9 +126,18 @@ export function resolveChoice(state, creature, choiceId) {
   } else if (choiceId === 'shove') {
     const distance = player.footing ? 2 : 1;
     player.footing = false;
+    const oldX = creature.x;
+    const oldY = creature.y;
     const target = shoveTarget(state, creature, distance);
     creature.x = target.x;
     creature.y = target.y;
+    // A shove is body weight: when it staggers (scree, rock, water, pines)
+    // you follow through onto the ground it held; on open ground it holds.
+    const staggered = target.hitWall || [',', '~', 'T'].includes(target.tile);
+    if (staggered && (creature.x !== oldX || creature.y !== oldY) && isPassable(state.pass, oldX, oldY, state.gear)) {
+      player.x = oldX;
+      player.y = oldY;
+    }
     if (target.hitWall) {
       hurtCreature(state, creature, 2, 'shoved into rock');
       creature.stunned = Math.max(creature.stunned, 1);

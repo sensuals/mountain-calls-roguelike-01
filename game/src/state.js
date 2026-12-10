@@ -20,6 +20,7 @@ export function newRun(seed) {
     },
     gear: new Set(),
     ropeSpentFor: null,
+    pursuitFor: null,
     caption: null,
     creatures: spawnCreatures(pass, seed),
     turn: 0,
@@ -72,6 +73,9 @@ export function movePlayer(state, dx, dy) {
   }
   const nx = player.x + dx;
   const ny = player.y + dy;
+  // Stepping off a marked tile is not free: the foe that marked it pursues.
+  const marker = state.creatures.find((c) => c.alive && !c.fled && c.telegraph.some((m) => m.x === player.x && m.y === player.y));
+  if (marker && (nx !== player.x || ny !== player.y)) state.pursuitFor = marker.id;
   const target = state.creatures.find((c) => c.alive && !c.fled && c.x === nx && c.y === ny);
   if (target) {
     resolveChoice(state, target, 'strike');
@@ -183,6 +187,10 @@ export function applyReturnChange(state) {
     setTile(pass, door.x - 1, door.y - 1, ':');
     setTile(pass, door.x - 1, door.y + 1, ':');
     setTile(pass, door.x - 2, door.y, ':');
+    setTile(pass, door.x - 2, door.y - 1, ':');
+    setTile(pass, door.x - 2, door.y + 1, ':');
+    setTile(pass, door.x, door.y - 1, ':');
+    setTile(pass, door.x, door.y + 1, ':');
     pass.rockfallBlocked = true;
   }
   let id = 100 + state.creatures.length;
