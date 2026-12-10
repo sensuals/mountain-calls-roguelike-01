@@ -94,11 +94,15 @@ export function markTelegraphs(state) {
   for (const creature of state.creatures) {
     creature.telegraph = [];
     if (!creature.alive || creature.fled || creature.stunned > 0 || creature.blinded > 0) continue;
-    // A foe that spent its turn pursuing two tiles has no wind left to mark.
+    // A foe that spent its turn pursuing cannot mark that turn, but it
+    // arrives angry: the mark after hits one harder.
     if (creature.pursued) {
       creature.pursued = false;
+      creature.pursuitBonus = 1;
       continue;
     }
+    const bonus = creature.pursuitBonus || 0;
+    creature.pursuitBonus = 0;
     const dist = Math.abs(creature.x - player.x) + Math.abs(creature.y - player.y);
     if (dist > 6) continue;
     if (creature.kind === 'goat') {
@@ -109,10 +113,10 @@ export function markTelegraphs(state) {
         const tx = creature.x + dx * step;
         const ty = creature.y + dy * step;
         if (tileAt(state.pass, tx, ty) === '#') break;
-        creature.telegraph.push({ x: tx, y: ty, damage: creature.damage });
+        creature.telegraph.push({ x: tx, y: ty, damage: creature.damage + bonus });
       }
     } else if (dist <= 2) {
-      creature.telegraph.push({ x: player.x, y: player.y, damage: creature.damage });
+      creature.telegraph.push({ x: player.x, y: player.y, damage: creature.damage + bonus });
     }
   }
 }
@@ -130,7 +134,8 @@ export function stepCreatures(state) {
       blinkToward(state, creature);
       continue;
     }
-    // Pursuit: a foe whose marked tile you stepped off moves two tiles.
+    // Pursuit: a foe whose marked tile you stepped off moves two tiles;
+    // it cannot mark that turn, and its next mark hits one harder.
     const steps = state.pursuitFor === creature.id ? 2 : 1;
     if (steps === 2) creature.pursued = true;
     for (let s = 0; s < steps; s++) {
@@ -187,6 +192,7 @@ export function killCreature(state, creature, cause) {
   creature.telegraph = [];
   state.kills++;
   if (state.ropeSpentFor === creature.id) state.ropeSpentFor = null;
+  if (state.flashSpentFor === creature.id) state.flashSpentFor = null;
   state.log.push(`${creature.name} is down (${cause}).`);
   if (creature.kind === 'beast') {
     state.beastDriven = true;

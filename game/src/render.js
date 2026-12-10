@@ -299,7 +299,7 @@ function drawEncounter(ctx, state, creature, x, y, width) {
   ctx.fillStyle = '#ff8a8a';
   const mark = creature.telegraph[0];
   const intent = mark
-    ? `${creature.name} will ${creature.intent} the red tile for ${mark.damage}. Stun cancels it. Step off: pursues two tiles, then cannot mark.`
+    ? `${creature.name} will ${creature.intent} the red tile for ${mark.damage}. Stun cancels it; a killing strike lands first. Step off: pursues two tiles, next mark +1.`
     : `${creature.name} is ${creature.stunned > 0 ? 'stunned — its marked hit was cancelled' : creature.blinded > 0 ? 'blinded' : 'recovering'} — no hit marked.`;
   y = drawWrapped(ctx, intent, x, y + 2, width, 16);
   ctx.font = '12px monospace';
@@ -358,22 +358,36 @@ function drawEndScreen(ctx, state) {
   ctx.font = '16px monospace';
   ctx.fillStyle = '#aebdd6';
   ctx.fillText(`Run: ${state.over.turns} turns · ${state.kills} creatures felled · HP left ${Math.max(0, state.player.hp)}/${state.player.maxHp} · Quests by seed: recover the relic · break the curse · drive out the beast`, VIEW.width / 2, 350 + lines.length * 28 + 26);
-  // The other ending, shown as its own outcome card: death ends the run
-  // with region, cause and turns, exactly as a fall prints them.
-  const cardY = 350 + lines.length * 28 + 44;
-  ctx.strokeStyle = state.over.won ? '#ff5a5a' : '#7dff9a';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(VIEW.width / 2 - 430, cardY, 860, 74);
-  ctx.font = 'bold 19px monospace';
-  ctx.fillStyle = state.over.won ? '#ff5a5a' : '#7dff9a';
-  ctx.fillText(state.over.won ? 'DEATH ENDS THE RUN — THE MOUNTAIN KEEPS YOU' : 'SETTLE THE QUEST AND WALK HOME — THE MOUNTAIN LETS YOU GO', VIEW.width / 2, cardY + 28);
-  ctx.font = '16px monospace';
-  ctx.fillStyle = '#e8f2ff';
-  ctx.fillText(state.over.won
-    ? 'Fell in Region 8 (Ice Bridge) · cause: goat charge 3 on ice · Turn 71 · quest unsettled'
-    : 'Quest settled at the shrine · home through the changed pass · turns, gear and seed shown', VIEW.width / 2, cardY + 54);
+  // Both endings as outcome cards: this run's card carries its own stats;
+  // the other ending shows the stats a run prints when it ends that way.
+  const cardY = 350 + lines.length * 28 + 40;
+  const winCard = {
+    title: 'THE MOUNTAIN LETS YOU GO',
+    body: state.over.won
+      ? `This run: quest settled · home in ${state.over.turns} turns · HP ${Math.max(0, state.player.hp)}/${state.player.maxHp}`
+      : 'Quest settled at the shrine · home through the changed pass · turns and HP shown',
+  };
+  const deathCard = {
+    title: 'THE MOUNTAIN KEEPS YOU',
+    body: state.over.won
+      ? 'Fell in Region 8 (Ice Bridge) · cause: goat charge 3 on ice · Turn 71 · quest unsettled'
+      : `This run: fell in Region ${state.over.region} · cause: ${state.over.cause} · Turn ${state.over.turns}`,
+  };
+  const cards = state.over.won ? [winCard, deathCard] : [deathCard, winCard];
+  cards.forEach((card, i) => {
+    const y = cardY + i * 84;
+    ctx.strokeStyle = i === 0 ? (state.over.won ? '#7dff9a' : '#ff5a5a') : '#66788f';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(VIEW.width / 2 - 430, y, 860, 74);
+    ctx.font = 'bold 19px monospace';
+    ctx.fillStyle = i === 0 ? (state.over.won ? '#7dff9a' : '#ff5a5a') : '#aebdd6';
+    ctx.fillText(`${i === 0 ? 'THIS RUN — ' : 'THE OTHER ENDING — '}${card.title}`, VIEW.width / 2, y + 28);
+    ctx.font = '16px monospace';
+    ctx.fillStyle = '#e8f2ff';
+    ctx.fillText(card.body, VIEW.width / 2, y + 54);
+  });
   ctx.font = '17px monospace';
   ctx.fillStyle = '#ffd97a';
-  ctx.fillText('Press R for a new seed', VIEW.width / 2, cardY + 106);
+  ctx.fillText('Press R for a new seed', VIEW.width / 2, cardY + 196);
   ctx.textAlign = 'left';
 }

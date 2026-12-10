@@ -20,6 +20,7 @@ export function newRun(seed) {
     },
     gear: new Set(),
     ropeSpentFor: null,
+    flashSpentFor: null,
     pursuitFor: null,
     caption: null,
     creatures: spawnCreatures(pass, seed),

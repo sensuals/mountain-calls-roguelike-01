@@ -28,18 +28,19 @@ function carry(state, gearIds) {
 
 export function applyShot(state, shot) {
   if (shot === 'cover') {
-    // Region 5 ford edge, ice underfoot: a wolf's lunge marks your tile.
-    // Here the clean line is flash-then-strike; shove only slides it on
-    // and it comes back — the opposite of the goat on scree in the return.
-    setTile(state.pass, 18, 13, '=');
-    setTile(state.pass, 19, 13, '=');
-    setTile(state.pass, 20, 13, '.');
-    placePlayer(state, 17, 13);
+    // Seed 7, the same pass the return shot walks home through: ford edge,
+    // ice underfoot, a wolf's lunge marks your tile. Here the clean line
+    // is flash-then-strike; shove only slides it on and it comes back —
+    // the opposite of the goat on scree in the return.
+    setTile(state.pass, 18, 12, '=');
+    setTile(state.pass, 19, 12, '=');
+    setTile(state.pass, 20, 12, '.');
+    placePlayer(state, 17, 12);
     carry(state, ['crampons', 'lantern']);
     state.player.hp = 9;
     state.turn = 42;
-    onlyCreature(state, makeCreature(1, 'wolf', 18, 13));
-    state.caption = 'SEED 6 — WOLF LUNGES FOR 2: FLASH · BRACE · STRIKE · SHOVE?';
+    onlyCreature(state, makeCreature(1, 'wolf', 18, 12));
+    state.caption = 'SEED 7 — WOLF LUNGES FOR 2: FLASH · BRACE · STRIKE · SHOVE?';
     state.log = [
       'Wolf on the ice. Its lunge marks your tile for 2.',
       'Flash blinds it; brace then strike; shove slides it on — it comes back.',
@@ -49,7 +50,7 @@ export function applyShot(state, shot) {
     // wall bars Region 9, crampons pass it, and the beast guards the shrine.
     const gate = state.pass.iceGate;
     placePlayer(state, gate.x + 1, gate.y);
-    carry(state, ['rope', 'crampons', 'lantern', 'bell']);
+    carry(state, ['rope', 'crampons', 'bell']);
     state.player.hp = 12;
     state.turn = 68;
     state.creatures = [
@@ -58,8 +59,8 @@ export function applyShot(state, shot) {
     ];
     state.caption = 'SEED 8 — BEAST QUEST · ICE WALL: CRAMPONS PASS';
     state.log = [
-      'Bare boots slid off this wall. Crampons on: PASS. Seed 8 re-rolls the pass — ford at row 5 (Seed 6: row 4).',
-      'Lantern carried — the clue named it; the bell drives beasts. The beast dens by the shrine.',
+      'Bare boots slid off this wall. Crampons on: PASS. Seed 8 re-rolls the pass — ford at row 5 (Seed 7: row 3).',
+      'The lantern still hangs in Region 7 (L on the map) — the clue named it. Bell drives beasts; fetch it, then the shrine.',
     ];
   } else if (shot === 'return') {
     // A third seed, the third quest: Seed 7 broke the curse. On the way
@@ -79,16 +80,17 @@ export function applyShot(state, shot) {
       'Curse broken. Rope crosses the flood; the goat charges your column for 3.',
     ];
   } else if (shot === 'end') {
-    // Death ends the run: Seed 8's beast hunt ends on the Ice Bridge.
-    carry(state, ['rope', 'crampons', 'lantern', 'bell']);
-    placePlayer(state, 25, 23);
-    state.player.hp = 0;
-    state.kills = 4;
-    state.turn = 71;
-    state.lastHitBy = 'goat charge 3 on ice';
-    onlyCreature(state, makeCreature(4, 'goat', 25, 22));
-    state.log = ['The charge takes you on the ice. The mountain keeps you.'];
-    endRun(state, false);
+    // Seed 7 comes home: curse settled, changed pass crossed, west gate.
+    carry(state, ['rope', 'crampons', 'lantern', 'salt']);
+    state.pass.quest.done = true;
+    applyReturnChange(state);
+    placePlayer(state, state.pass.entry.x, state.pass.entry.y);
+    state.player.hp = 7;
+    state.kills = 5;
+    state.turn = 87;
+    state.creatures = [];
+    state.log = ['The west gate, at last. Home.'];
+    endRun(state, true);
   }
   markTelegraphs(state);
   return state;
