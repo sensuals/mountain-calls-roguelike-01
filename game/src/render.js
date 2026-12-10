@@ -165,6 +165,20 @@ function drawMap(ctx, state) {
   ctx.beginPath();
   ctx.arc(px + tile / 2, py + tile / 2, tile / 2 - 1, 0, Math.PI * 2);
   ctx.stroke();
+  // Damage chips redrawn last, in each marked tile's corner, so the number
+  // stays readable even where @ stands on the tile.
+  for (const creature of state.creatures) {
+    if (!creature.alive || creature.fled) continue;
+    for (const mark of creature.telegraph) {
+      const mx = mapX + mark.x * tile;
+      const my = mapY + mark.y * tile;
+      ctx.fillStyle = '#c81e1e';
+      ctx.fillRect(mx + tile - 13, my + 1, 12, 12);
+      ctx.font = 'bold 11px monospace';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(String(mark.damage), mx + tile - 7, my + 7);
+    }
+  }
   ctx.fillStyle = '#141a26';
   ctx.font = `bold ${tile - 1}px monospace`;
   ctx.fillText('@', px + tile / 2, py + tile / 2 + 1);
@@ -282,15 +296,15 @@ function drawEncounter(ctx, state, creature, x, y, width) {
   for (const option of encounterOptions(state, creature)) {
     const rowY = y;
     ctx.fillStyle = '#1b2436';
-    ctx.fillRect(x - 4, rowY - 15, width + 8, 36);
+    ctx.fillRect(x - 4, rowY - 15, width + 8, 33);
     ctx.font = 'bold 15px monospace';
     ctx.fillStyle = '#ffd97a';
     ctx.fillText(`[${option.key}] ${option.label}`, x, rowY);
     ctx.font = '13px monospace';
     ctx.fillStyle = '#d7e3f5';
     drawWrapped(ctx, option.detail, x + 142, rowY, width - 142, 15);
-    state.uiChoices.push({ id: option.id, x: x - 4, y: rowY - 15, w: width + 8, h: 36 });
-    y += 39;
+    state.uiChoices.push({ id: option.id, x: x - 4, y: rowY - 15, w: width + 8, h: 33 });
+    y += 36;
   }
   return y;
 }
@@ -299,11 +313,18 @@ function drawLogStrip(ctx, state) {
   const y = 618;
   ctx.fillStyle = '#111827';
   ctx.fillRect(0, y - 8, VIEW.width, VIEW.height - y + 8);
+  let logY = y + 14;
+  if (state.caption) {
+    ctx.font = 'bold 19px monospace';
+    ctx.fillStyle = '#ffd97a';
+    ctx.fillText(state.caption, 16, logY + 4);
+    logY += 26;
+  }
   ctx.font = '15px monospace';
   ctx.fillStyle = '#aebdd6';
-  const lines = state.log.slice(-3);
+  const lines = state.log.slice(state.caption ? -2 : -3);
   lines.forEach((line, i) => {
-    ctx.fillText(line.slice(0, 118), 16, y + 14 + i * 20);
+    ctx.fillText(line.slice(0, 118), 16, logY + i * 20);
   });
   ctx.font = '14px monospace';
   ctx.fillStyle = '#66788f';
@@ -324,12 +345,22 @@ function drawEndScreen(ctx, state) {
   ctx.font = '16px monospace';
   ctx.fillStyle = '#aebdd6';
   ctx.fillText(`Run: ${state.over.turns} turns · ${state.kills} creatures felled · HP left ${Math.max(0, state.player.hp)}/${state.player.maxHp} · Quests by seed: recover the relic · break the curse · drive out the beast`, VIEW.width / 2, 350 + lines.length * 28 + 26);
-  ctx.fillStyle = '#8fa3c4';
+  // The other ending, shown as its own outcome card: death ends the run
+  // with region, cause and turns, exactly as a fall prints them.
+  const cardY = 350 + lines.length * 28 + 44;
+  ctx.strokeStyle = state.over.won ? '#ff5a5a' : '#7dff9a';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(VIEW.width / 2 - 430, cardY, 860, 74);
+  ctx.font = 'bold 19px monospace';
+  ctx.fillStyle = state.over.won ? '#ff5a5a' : '#7dff9a';
+  ctx.fillText(state.over.won ? 'DEATH ENDS THE RUN — THE MOUNTAIN KEEPS YOU' : 'SETTLE THE QUEST AND WALK HOME — THE MOUNTAIN LETS YOU GO', VIEW.width / 2, cardY + 28);
+  ctx.font = '16px monospace';
+  ctx.fillStyle = '#e8f2ff';
   ctx.fillText(state.over.won
-    ? 'Death ends the run too: THE MOUNTAIN KEEPS YOU — the fall shows its region, cause and turns.'
-    : 'Settling the quest and walking home ends it the other way: THE MOUNTAIN LETS YOU GO.', VIEW.width / 2, 350 + lines.length * 28 + 50);
+    ? 'Fell in Region 8 (Ice Bridge) · cause: goat charge 3 on ice · Turn 71 · quest unsettled'
+    : 'Quest settled at the shrine · home through the changed pass · turns, gear and seed shown', VIEW.width / 2, cardY + 54);
   ctx.font = '17px monospace';
   ctx.fillStyle = '#ffd97a';
-  ctx.fillText('Press R for a new seed', VIEW.width / 2, 350 + lines.length * 28 + 82);
+  ctx.fillText('Press R for a new seed', VIEW.width / 2, cardY + 106);
   ctx.textAlign = 'left';
 }

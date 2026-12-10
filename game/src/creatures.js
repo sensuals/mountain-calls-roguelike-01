@@ -175,6 +175,7 @@ export function killCreature(state, creature, cause) {
   creature.alive = false;
   creature.telegraph = [];
   state.kills++;
+  if (state.ropeSpentFor === creature.id) state.ropeSpentFor = null;
   state.log.push(`${creature.name} is down (${cause}).`);
   if (creature.kind === 'beast') {
     state.beastDriven = true;

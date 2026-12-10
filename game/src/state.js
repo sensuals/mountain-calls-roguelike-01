@@ -19,6 +19,8 @@ export function newRun(seed) {
       bracing: false,
     },
     gear: new Set(),
+    ropeSpentFor: null,
+    caption: null,
     creatures: spawnCreatures(pass, seed),
     turn: 0,
     log: [`Seed ${seed}. ${pass.quest.name}.`, pass.clue[0]],
@@ -63,6 +65,11 @@ function trimLog(state) {
 export function movePlayer(state, dx, dy) {
   if (state.over) return;
   const player = state.player;
+  // Footing is a stance, not a banked bonus: moving gives it up.
+  if (player.footing) {
+    player.footing = false;
+    state.log.push('You move and give up your footing.');
+  }
   const nx = player.x + dx;
   const ny = player.y + dy;
   const target = state.creatures.find((c) => c.alive && !c.fled && c.x === nx && c.y === ny);

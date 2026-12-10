@@ -57,7 +57,7 @@ export function encounterOptions(state, creature) {
   const shove = shoveTarget(state, creature, footing ? 2 : 1);
   const shoveText = shove.hitWall
     ? 'into rock: 2 dmg, stunned'
-    : `onto ${TERRAIN_NAMES[shove.tile] || 'ground'}${shove.tile === ',' ? ': 2 dmg, stunned' : shove.tile === '=' ? ': slides, 1 dmg' : shove.tile === '~' ? ': trapped a turn' : shove.tile === 'T' ? ': tangled, loses turn' : ': 1 dmg; its hit still lands'}`;
+    : `onto ${TERRAIN_NAMES[shove.tile] || 'ground'}${shove.tile === ',' ? ': 2 dmg, stunned' : shove.tile === '=' ? ': slides on, 1 dmg — only shove slides it' : shove.tile === '~' ? ': trapped a turn — only shove dunks it' : shove.tile === 'T' ? ': tangled, loses turn' : ': 1 dmg; its hit still lands'}`;
   const options = [
     {
       key: '1',
@@ -76,8 +76,8 @@ export function encounterOptions(state, creature) {
       id: 'brace',
       label: 'BRACE',
       detail: state.gear.has('shield')
-        ? 'shield takes it all: 0 dmg, gain Footing'
-        : `take ${Math.floor(creature.damage / 2)} of ${creature.damage}, gain Footing (+1 strike, shove 2)`,
+        ? `shield blunts it: take ${Math.max(0, creature.damage - 2)} of ${creature.damage}, gain Footing (lost if you move)`
+        : `take ${Math.floor(creature.damage / 2)} of ${creature.damage}, gain Footing (+1 strike, shove 2; lost if you move)`,
     },
   ];
   const gearVerb = gearVerbFor(state, creature);
@@ -86,8 +86,9 @@ export function encounterOptions(state, creature) {
 }
 
 export function gearVerbFor(state, creature) {
-  if (state.gear.has('rope')) {
-    return { id: 'pull', label: 'ROPE PULL', detail: 'drag it two tiles onto the worst ground in reach: 2 dmg, stunned, hit cancelled' };
+  // The rope frays: one pull per foe, then the next gear verb takes the slot.
+  if (state.gear.has('rope') && state.ropeSpentFor !== creature.id) {
+    return { id: 'pull', label: 'ROPE PULL', detail: 'drag 2 tiles to worst ground: 2 dmg, stunned, hit off — rope frays, 1x per foe' };
   }
   if (state.gear.has('lantern') && (creature.kind === 'wolf' || creature.kind === 'sprite')) {
     return { id: 'flash', label: 'LANTERN FLASH', detail: 'blind it: its marked hit is cancelled' };
@@ -97,6 +98,9 @@ export function gearVerbFor(state, creature) {
   }
   if (state.gear.has('herbs')) {
     return { id: 'herbs', label: 'EAT HERBS', detail: 'heal 4; the marked hit still lands' };
+  }
+  if (state.ropeSpentFor === creature.id) {
+    return { id: 'breath', label: 'CATCH BREATH', detail: 'rope spent on this foe: heal 1, gain Footing; hit still lands' };
   }
   return null;
 }
@@ -159,6 +163,7 @@ export function resolveChoice(state, creature, choiceId) {
       spots.push(t);
     }
     spots.sort((a, b) => terrainRank(tileAt(state.pass, b.x, b.y)) - terrainRank(tileAt(state.pass, a.x, a.y)));
+    state.ropeSpentFor = creature.id;
     if (spots.length) {
       creature.x = spots[0].x;
       creature.y = spots[0].y;
@@ -175,6 +180,10 @@ export function resolveChoice(state, creature, choiceId) {
     creature.fled = true;
     creature.telegraph = [];
     state.log.push(`The bell rings out; ${creature.name} flees.`);
+  } else if (choiceId === 'breath') {
+    player.hp = Math.min(player.maxHp, player.hp + 1);
+    player.footing = true;
+    state.log.push(`You catch your breath (+1 HP, now ${player.hp}/${player.maxHp}) and take your footing.`);
   } else if (choiceId === 'herbs') {
     state.gear.delete('herbs');
     player.hp = Math.min(player.maxHp, player.hp + 4);
@@ -198,7 +207,7 @@ export function resolveTelegraphs(state) {
     const hit = creature.telegraph.find((t) => t.x === player.x && t.y === player.y);
     if (!hit) continue;
     let damage = hit.damage;
-    if (player.bracing) damage = state.gear.has('shield') ? 0 : Math.floor(damage / 2);
+    if (player.bracing) damage = state.gear.has('shield') ? Math.max(0, damage - 2) : Math.floor(damage / 2);
     if (tileAt(state.pass, player.x, player.y) === 'T') damage = Math.max(0, damage - 1);
     player.hp -= damage;
     state.lastHitBy = creature.name;
