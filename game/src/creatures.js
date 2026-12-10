@@ -7,7 +7,7 @@ import { makeRng } from './rng.js';
 import { isPassable, regionAt, tileAt } from './pass.js';
 
 export const CREATURE_KINDS = {
-  wolf: { glyph: 'w', name: 'Wolf', hp: 6, damage: 2, intent: 'LUNGE' },
+  wolf: { glyph: 'w', name: 'Wolf', hp: 7, damage: 2, intent: 'LUNGE' },
   goat: { glyph: 'g', name: 'Goat', hp: 4, damage: 3, intent: 'CHARGE' },
   marmot: { glyph: 'm', name: 'Marmot', hp: 3, damage: 1, intent: 'NIP' },
   sprite: { glyph: 's', name: 'Rock sprite', hp: 3, damage: 2, intent: 'FLARE' },

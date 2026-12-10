@@ -85,7 +85,7 @@ export function applyShot(state, shot) {
     state.pass.quest.done = true;
     applyReturnChange(state);
     placePlayer(state, state.pass.entry.x, state.pass.entry.y);
-    state.player.hp = 7;
+    state.player.hp = 5;
     state.kills = 5;
     state.turn = 87;
     state.creatures = [];
